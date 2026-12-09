@@ -43,6 +43,74 @@ class BijoyKeyboardService : InputMethodService() {
         val pinned: Boolean = false
     )
 
+    private class KeyPressDrawable(
+        private val normalBgColor: Int,
+        private val pressedBgColor: Int,
+        private val cornerRadiusPx: Float,
+        private val glowOffsetPx: Float,
+        private val glowBlurRadiusPx: Float,
+        private val strokeColor: Int? = null,
+        private val strokeWidthPx: Float = 0f
+    ) : Drawable() {
+
+        private var isPressedState = false
+
+        private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+        }
+        private val topGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.parseColor("#6660A5FA")
+            maskFilter = BlurMaskFilter(glowBlurRadiusPx, BlurMaskFilter.Blur.NORMAL)
+        }
+
+        fun setPressed(pressed: Boolean) {
+            if (isPressedState != pressed) {
+                isPressedState = pressed
+                invalidateSelf()
+            }
+        }
+
+        override fun draw(canvas: Canvas) {
+            val rect = RectF(bounds)
+
+            if (isPressedState) {
+                val glowRect = RectF(
+                    rect.left + 2f,
+                    rect.top - glowOffsetPx,
+                    rect.right - 2f,
+                    rect.top + glowOffsetPx + 4f
+                )
+                canvas.drawRoundRect(glowRect, cornerRadiusPx, cornerRadiusPx, topGlowPaint)
+            }
+
+            basePaint.color = if (isPressedState) pressedBgColor else normalBgColor
+            canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, basePaint)
+
+            if (strokeColor != null && strokeWidthPx > 0f) {
+                borderPaint.color = strokeColor
+                borderPaint.strokeWidth = strokeWidthPx
+                canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, borderPaint)
+            }
+        }
+
+        override fun setAlpha(alpha: Int) {
+            basePaint.alpha = alpha
+            invalidateSelf()
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            basePaint.colorFilter = colorFilter
+            invalidateSelf()
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
     private val facebookUrl = "https://www.facebook.com/rahmotullah.ru.bd"
 
     private var isBijoyMode = true
@@ -223,74 +291,22 @@ class BijoyKeyboardService : InputMethodService() {
         return rootFrame
     }
 
-    // বাটন চাপলে উপরের দিকে ঝাপসা ছায়া ও হালকা রঙ পরিবর্তনের ড্রয়েবল
     private fun createKeyStateDrawable(
         normalBgColor: Int,
         pressedBgColor: Int,
         radiusDp: Int,
         strokeColor: Int? = null,
         strokeWidthDp: Int = 0
-    ): Drawable {
-        return object : Drawable() {
-            private var isPressedState = false
-
-            private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-            }
-            private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-            }
-            private val topGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = Color.parseColor("#6660A5FA")
-                maskFilter = BlurMaskFilter(dp(7).toFloat(), BlurMaskFilter.Blur.NORMAL)
-            }
-
-            fun setPressed(pressed: Boolean) {
-                if (isPressedState != pressed) {
-                    isPressedState = pressed
-                    invalidateSelf()
-                }
-            }
-
-            override fun draw(canvas: Canvas) {
-                val r = dp(radiusDp).toFloat()
-                val rect = RectF(bounds)
-
-                if (isPressedState) {
-                    // উপরের দিকে ঝাপসা ছায়া
-                    val glowRect = RectF(
-                        rect.left + dp(1),
-                        rect.top - dp(4),
-                        rect.right - dp(1),
-                        rect.top + dp(6)
-                    )
-                    canvas.drawRoundRect(glowRect, r, r, topGlowPaint)
-                }
-
-                basePaint.color = if (isPressedState) pressedBgColor else normalBgColor
-                canvas.drawRoundRect(rect, r, r, basePaint)
-
-                if (strokeColor != null && strokeWidthDp > 0) {
-                    borderPaint.color = strokeColor
-                    borderPaint.strokeWidth = dp(strokeWidthDp).toFloat()
-                    canvas.drawRoundRect(rect, r, r, borderPaint)
-                }
-            }
-
-            override fun setAlpha(alpha: Int) {
-                basePaint.alpha = alpha
-                invalidateSelf()
-            }
-
-            override fun setColorFilter(colorFilter: ColorFilter?) {
-                basePaint.colorFilter = colorFilter
-                invalidateSelf()
-            }
-
-            @Deprecated("Deprecated in Java")
-            override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-        }
+    ): KeyPressDrawable {
+        return KeyPressDrawable(
+            normalBgColor = normalBgColor,
+            pressedBgColor = pressedBgColor,
+            cornerRadiusPx = dp(radiusDp).toFloat(),
+            glowOffsetPx = dp(4).toFloat(),
+            glowBlurRadiusPx = dp(7).toFloat(),
+            strokeColor = strokeColor,
+            strokeWidthPx = dp(strokeWidthDp).toFloat()
+        )
     }
 
     private fun attachPressBlurFeedback(
@@ -401,6 +417,12 @@ class BijoyKeyboardService : InputMethodService() {
 
         if (ctrlActive) {
             when (keyCode) {
+                KeyEvent.KEYCODE_A -> {
+                    performSelectAll()
+                    isCtrlOn = false
+                    renderKeyboard()
+                    return true
+                }
                 KeyEvent.KEYCODE_C -> {
                     performCopy()
                     isCtrlOn = false
@@ -1091,6 +1113,21 @@ class BijoyKeyboardService : InputMethodService() {
         return btn
     }
 
+    private fun performSelectAll() {
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(5000, 0)?.toString() ?: ""
+        val selected = ic.getSelectedText(0)?.toString() ?: ""
+        val after = ic.getTextAfterCursor(5000, 0)?.toString() ?: ""
+        val totalLength = before.length + selected.length + after.length
+
+        if (totalLength > 0) {
+            ic.setSelection(0, totalLength)
+            Toast.makeText(this, "সব সিলেক্ট হয়েছে", Toast.LENGTH_SHORT).show()
+        } else {
+            ic.performContextMenuAction(android.R.id.selectAll)
+        }
+    }
+
     private fun performCopy() {
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)?.toString()
@@ -1167,6 +1204,13 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun handleOnScreenKey(label: String) {
+        if (isCtrlOn && (label.equals("a", ignoreCase = true) || label == "ৃ")) {
+            performSelectAll()
+            isCtrlOn = false
+            renderKeyboard()
+            return
+        }
+
         if (!isBijoyMode) {
             commitText(label)
             return
