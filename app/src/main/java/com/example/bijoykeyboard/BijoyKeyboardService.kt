@@ -32,34 +32,38 @@ class BijoyKeyboardService : InputMethodService() {
     private val virama = "্"
     private val nukta = "়"
 
-    // ফিজিক্যাল বা ব্লুটুথ কিবোর্ডের জন্য বিজয় কি-ম্যাপিং (Normal)
+    // ছবি অনুযায়ী ফিজিক্যাল / ব্লুটুথ কিবোর্ড বিজয় ম্যাপিং (Normal)
     private val physicalBijoyNormal: Map<Int, String> = mapOf(
-        KeyEvent.KEYCODE_A to "অ",
-        KeyEvent.KEYCODE_B to "দ",
-        KeyEvent.KEYCODE_C to "ে",
-        KeyEvent.KEYCODE_D to "ু",
-        KeyEvent.KEYCODE_E to "ড",
-        KeyEvent.KEYCODE_F to "ি",
-        KeyEvent.KEYCODE_G to "্",
-        KeyEvent.KEYCODE_H to "ম",
-        KeyEvent.KEYCODE_I to "গ",
-        KeyEvent.KEYCODE_J to "ব",
-        KeyEvent.KEYCODE_K to "ক",
-        KeyEvent.KEYCODE_L to "র",
-        KeyEvent.KEYCODE_M to "ল",
-        KeyEvent.KEYCODE_N to "ত",
-        KeyEvent.KEYCODE_O to "প",
-        KeyEvent.KEYCODE_P to "চ",
         KeyEvent.KEYCODE_Q to "ঙ",
-        KeyEvent.KEYCODE_R to "ন",
-        KeyEvent.KEYCODE_S to "এ",
+        KeyEvent.KEYCODE_W to "য",
+        KeyEvent.KEYCODE_E to "ড",
+        KeyEvent.KEYCODE_R to "প",
         KeyEvent.KEYCODE_T to "ট",
-        KeyEvent.KEYCODE_U to "য়",
-        KeyEvent.KEYCODE_V to "ো",
-        KeyEvent.KEYCODE_W to "ঠ",
-        KeyEvent.KEYCODE_X to "ষ",
-        KeyEvent.KEYCODE_Y to "জ",
-        KeyEvent.KEYCODE_Z to "য",
+        KeyEvent.KEYCODE_Y to "চ",
+        KeyEvent.KEYCODE_U to "জ",
+        KeyEvent.KEYCODE_I to "হ",
+        KeyEvent.KEYCODE_O to "গ",
+        KeyEvent.KEYCODE_P to "ড়",
+
+        KeyEvent.KEYCODE_A to "ৃ",
+        KeyEvent.KEYCODE_S to "ু",
+        KeyEvent.KEYCODE_D to "ি",
+        KeyEvent.KEYCODE_F to "া",
+        KeyEvent.KEYCODE_G to "্",
+        KeyEvent.KEYCODE_H to "ব",
+        KeyEvent.KEYCODE_J to "ক",
+        KeyEvent.KEYCODE_K to "ত",
+        KeyEvent.KEYCODE_L to "দ",
+        KeyEvent.KEYCODE_SEMICOLON to "ৎ",
+
+        KeyEvent.KEYCODE_Z to "্য",
+        KeyEvent.KEYCODE_X to "ও",
+        KeyEvent.KEYCODE_C to "ে",
+        KeyEvent.KEYCODE_V to "র",
+        KeyEvent.KEYCODE_B to "ন",
+        KeyEvent.KEYCODE_N to "স",
+        KeyEvent.KEYCODE_M to "ম",
+
         KeyEvent.KEYCODE_0 to "০",
         KeyEvent.KEYCODE_1 to "১",
         KeyEvent.KEYCODE_2 to "২",
@@ -72,34 +76,37 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_9 to "৯"
     )
 
-    // ফিজিক্যাল বা ব্লুটুথ কিবোর্ডের জন্য বিজয় কি-ম্যাপিং (Shift সহ)
+    // ছবি অনুযায়ী ফিজিক্যাল / ব্লুটুথ কিবোর্ড বিজয় ম্যাপিং (Shift সহ)
     private val physicalBijoyShift: Map<Int, String> = mapOf(
-        KeyEvent.KEYCODE_A to "আ",
-        KeyEvent.KEYCODE_B to "ঋ",
-        KeyEvent.KEYCODE_C to "ৈ",
-        KeyEvent.KEYCODE_D to "ূ",
-        KeyEvent.KEYCODE_E to "ঢ",
-        KeyEvent.KEYCODE_F to "ী",
-        KeyEvent.KEYCODE_G to "ঁ",
-        KeyEvent.KEYCODE_H to "হ",
-        KeyEvent.KEYCODE_I to "ঘ",
-        KeyEvent.KEYCODE_J to "ভ",
-        KeyEvent.KEYCODE_K to "খ",
-        KeyEvent.KEYCODE_L to "ধ",
-        KeyEvent.KEYCODE_M to "শ",
-        KeyEvent.KEYCODE_N to "থ",
-        KeyEvent.KEYCODE_O to "ফ",
-        KeyEvent.KEYCODE_P to "ছ",
         KeyEvent.KEYCODE_Q to "ং",
-        KeyEvent.KEYCODE_R to "ণ",
-        KeyEvent.KEYCODE_S to "ঐ",
-        KeyEvent.KEYCODE_T to "ঞ",
-        KeyEvent.KEYCODE_U to "্য",
-        KeyEvent.KEYCODE_V to "ৌ",
-        KeyEvent.KEYCODE_W to "ঃ",
-        KeyEvent.KEYCODE_X to "স",
-        KeyEvent.KEYCODE_Y to "ঝ",
-        KeyEvent.KEYCODE_Z to "্র"
+        KeyEvent.KEYCODE_W to "য়",
+        KeyEvent.KEYCODE_E to "চ",
+        KeyEvent.KEYCODE_R to "ফ",
+        KeyEvent.KEYCODE_T to "ঠ",
+        KeyEvent.KEYCODE_Y to "ছ",
+        KeyEvent.KEYCODE_U to "ঝ",
+        KeyEvent.KEYCODE_I to "ঞ",
+        KeyEvent.KEYCODE_O to "ঘ",
+        KeyEvent.KEYCODE_P to "ঢ়",
+
+        KeyEvent.KEYCODE_A to "ৄ",
+        KeyEvent.KEYCODE_S to "ূ",
+        KeyEvent.KEYCODE_D to "ী",
+        KeyEvent.KEYCODE_F to "অ",
+        KeyEvent.KEYCODE_G to "।",
+        KeyEvent.KEYCODE_H to "ভ",
+        KeyEvent.KEYCODE_J to "খ",
+        KeyEvent.KEYCODE_K to "থ",
+        KeyEvent.KEYCODE_L to "ধ",
+        KeyEvent.KEYCODE_SEMICOLON to "ঃ",
+
+        KeyEvent.KEYCODE_Z to "্র",
+        KeyEvent.KEYCODE_X to "ৈ",
+        KeyEvent.KEYCODE_C to "ৌ",
+        KeyEvent.KEYCODE_V to "ল",
+        KeyEvent.KEYCODE_B to "ণ",
+        KeyEvent.KEYCODE_N to "ষ",
+        KeyEvent.KEYCODE_M to "শ"
     )
 
     private lateinit var rowNumbers: LinearLayout
@@ -115,13 +122,15 @@ class BijoyKeyboardService : InputMethodService() {
     private val enRow2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
     private val enRow3 = listOf("z", "x", "c", "v", "b", "n", "m")
 
-    private val bnRow1 = listOf("ঙ", "ঠ", "ড", "ন", "ট", "জ", "য়", "গ", "প", "চ")
-    private val bnRow2 = listOf("অ", "এ", "ু", "ি", "্", "ম", "ব", "ক", "র")
-    private val bnRow3 = listOf("য", "ষ", "ে", "ো", "দ", "ত", "ল")
+    // ছবির Normal লেআউট অনুযায়ী সারিগুলো
+    private val bnRow1 = listOf("ঙ", "য", "ড", "প", "ট", "চ", "জ", "হ", "গ", "ড়")
+    private val bnRow2 = listOf("ৃ", "ু", "ি", "া", "্", "ব", "ক", "ত", "দ", "ৎ")
+    private val bnRow3 = listOf("্য", "ও", "ে", "র", "ন", "স", "ম")
 
-    private val bnShiftRow1 = listOf("ং", "ঃ", "ঢ", "ণ", "ঞ", "ঝ", "্য", "ঘ", "ফ", "ছ")
-    private val bnShiftRow2 = listOf("আ", "ঐ", "ূ", "ী", "ঁ", "হ", "ভ", "খ", "ধ")
-    private val bnShiftRow3 = listOf("্র", "স", "ৈ", "ৌ", "ঋ", "থ", "শ")
+    // ছবির Shift লেআউট অনুযায়ী সারিগুলো
+    private val bnShiftRow1 = listOf("ং", "য়", "চ", "ফ", "ঠ", "ছ", "ঝ", "ঞ", "ঘ", "ঢ়")
+    private val bnShiftRow2 = listOf("ৄ", "ূ", "ী", "অ", "।", "ভ", "খ", "থ", "ধ", "ঃ")
+    private val bnShiftRow3 = listOf("্র", "ৈ", "ৌ", "ল", "ণ", "ষ", "শ")
 
     override fun onCreateInputView(): View {
         val rootView = layoutInflater.inflate(R.layout.keyboard_view, null)
@@ -135,13 +144,9 @@ class BijoyKeyboardService : InputMethodService() {
         return rootView
     }
 
-    /**
-     * ফিজিক্যাল বা ব্লুটুথ কিবোর্ড থেকে কি-প্রেস হ্যান্ডলিং
-     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
 
-        // Ctrl + Space চাপলে বাংলা (বিজয়) এবং English মোড পরিবর্তন হবে
         if (event.isCtrlPressed && keyCode == KeyEvent.KEYCODE_SPACE) {
             isBijoyMode = !isBijoyMode
             isShiftOn = false
@@ -149,7 +154,6 @@ class BijoyKeyboardService : InputMethodService() {
             return true
         }
 
-        // কন্ট্রোল/নেভিগেশন কিগুলো সিস্টেমকে দিয়ে দেওয়া (Backspace, Enter, Arrow, Tab ইত্যাদি)
         if (
             keyCode == KeyEvent.KEYCODE_DEL ||
             keyCode == KeyEvent.KEYCODE_ENTER ||
@@ -165,12 +169,10 @@ class BijoyKeyboardService : InputMethodService() {
             return super.onKeyDown(keyCode, event)
         }
 
-        // English মোডে ফিজিক্যাল কিবোর্ডের স্বাভাবিক ইনপুট ব্যবহার
         if (!isBijoyMode) {
             return super.onKeyDown(keyCode, event)
         }
 
-        // বিজয় মোডে ফিজিক্যাল কিবোর্ড ম্যাপিং
         val shiftActive = event.isShiftPressed || isShiftOn
         val mappedChar = if (shiftActive) {
             physicalBijoyShift[keyCode] ?: physicalBijoyNormal[keyCode]
@@ -187,7 +189,6 @@ class BijoyKeyboardService : InputMethodService() {
             return true
         }
 
-        // স্পেস বা সাধারণ চিহ্ন
         if (keyCode == KeyEvent.KEYCODE_SPACE) {
             commitText(" ")
             return true
@@ -297,10 +298,6 @@ class BijoyKeyboardService : InputMethodService() {
         row4.addView(enterBtn)
     }
 
-    /**
-     * বিজয় মোডে আগে চাপা কারচিহ্ন (ি, ে, ৈ) পরের ব্যঞ্জনবর্ণের সাথে যোগ করা
-     * এবং নুকতা (়) সুরক্ষিত রাখা
-     */
     private fun handleInput(input: String) {
         val ic = currentInputConnection ?: return
 
@@ -309,7 +306,6 @@ class BijoyKeyboardService : InputMethodService() {
             return
         }
 
-        // ১. আগে 'ি', 'ে' বা 'ৈ' কার চাপলে কার্সারের আগে তা বসানো
         if (input in preConsonantKars) {
             commitText(input)
             return
@@ -317,17 +313,14 @@ class BijoyKeyboardService : InputMethodService() {
 
         val beforeCursor = ic.getTextBeforeCursor(8, 0)?.toString() ?: ""
 
-        // ২. কার্সারের ঠিক আগে 'ি', 'ে' বা 'ৈ' থাকলে ব্যঞ্জনবর্ণের সাথে যুক্ত করা
         if (beforeCursor.isNotEmpty() && input in banglaConsonants) {
             val lastChar = beforeCursor.last().toString()
             if (lastChar in preConsonantKars) {
                 ic.deleteSurroundingText(1, 0)
-                // input যদি নিজেই নুকতাযুক্ত হয় (যেমন 'য়', 'ড়', 'ঢ়'), তবে তার গঠন অক্ষুণ্ণ রেখে কার যুক্ত হবে
                 commitText(input + lastChar)
                 return
             }
 
-            // যুক্তবর্ণের শেষে কারচিহ্ন বসানো (যেমন: আগে 'ি', তারপর 'ক', '্', এবং এখন 'খ' -> "ক্ষি")
             val karClass = preConsonantKars.joinToString("")
             val conjunctPattern = Regex("([$karClass])([^\\s$virama]+$virama)$")
             val match = conjunctPattern.find(beforeCursor)
@@ -340,7 +333,6 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        // ৩. আগে হসন্ত ('্') থাকলে এবং তার আগে 'ি'/'ে'/'ৈ' থাকলে হসন্তের সাথে যুক্ত করা
         if (input == virama && beforeCursor.isNotEmpty()) {
             val lastChar = beforeCursor.last().toString()
             if (lastChar in preConsonantKars) {
@@ -350,7 +342,6 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        // ৪. নুকতা ('়') ইনপুট হলে আগের অক্ষরের সাথে সরাসরি যুক্ত রাখা
         if (input == nukta) {
             commitText(nukta)
             return
@@ -411,7 +402,7 @@ class BijoyKeyboardService : InputMethodService() {
         }
     }
 
-        private fun handleEnter() {
+    private fun handleEnter() {
         val ic = currentInputConnection ?: return
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
