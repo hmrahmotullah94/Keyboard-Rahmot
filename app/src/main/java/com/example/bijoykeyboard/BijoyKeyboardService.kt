@@ -47,6 +47,144 @@ class BijoyKeyboardService : InputMethodService() {
         val pinned: Boolean = false
     )
 
+    private data class LightThemePalette(
+        val id: String,
+        val title: String,
+        val keyboardBg: Int,
+        val keyNormal: Int,
+        val keyPressed: Int,
+        val numberKeyNormal: Int,
+        val numberKeyPressed: Int,
+        val specialKeyNormal: Int,
+        val specialKeyPressed: Int,
+        val activeKeyBg: Int,
+        val activeKeyPressed: Int,
+        val keyText: Int,
+        val activeKeyText: Int,
+        val dialogBg: Int,
+        val dialogBorder: Int,
+        val dialogSurface: Int,
+        val dialogText: Int,
+        val previewBg: Int,
+        val previewShadow: Int,
+        val previewBorder: Int
+    )
+
+    private val lightThemes: List<LightThemePalette> = listOf(
+        LightThemePalette(
+            id = "snow_bright",
+            title = "স্নো ব্রাইট (উজ্জ্বল সাদা)",
+            keyboardBg = Color.parseColor("#E5E7EB"),
+            keyNormal = Color.parseColor("#FFFFFF"),
+            keyPressed = Color.parseColor("#EFF6FF"),
+            numberKeyNormal = Color.parseColor("#F3F4F6"),
+            numberKeyPressed = Color.parseColor("#DBEAFE"),
+            specialKeyNormal = Color.parseColor("#D1D5DB"),
+            specialKeyPressed = Color.parseColor("#E5E7EB"),
+            activeKeyBg = Color.parseColor("#16A34A"),
+            activeKeyPressed = Color.parseColor("#22C55E"),
+            keyText = Color.parseColor("#111827"),
+            activeKeyText = Color.WHITE,
+            dialogBg = Color.parseColor("#FFFFFF"),
+            dialogBorder = Color.parseColor("#CBD5E1"),
+            dialogSurface = Color.parseColor("#F8FAFC"),
+            dialogText = Color.parseColor("#0F172A"),
+            previewBg = Color.parseColor("#FFFFFF"),
+            previewShadow = Color.parseColor("#553B82F6"),
+            previewBorder = Color.parseColor("#93C5FD")
+        ),
+        LightThemePalette(
+            id = "mint_light",
+            title = "মিন্ট হালকা (সবুজ আভা)",
+            keyboardBg = Color.parseColor("#DCFCE7"),
+            keyNormal = Color.parseColor("#F0FDF4"),
+            keyPressed = Color.parseColor("#DCFCE7"),
+            numberKeyNormal = Color.parseColor("#E6F9ED"),
+            numberKeyPressed = Color.parseColor("#BBF7D0"),
+            specialKeyNormal = Color.parseColor("#BBF7D0"),
+            specialKeyPressed = Color.parseColor("#86EFAC"),
+            activeKeyBg = Color.parseColor("#15803D"),
+            activeKeyPressed = Color.parseColor("#16A34A"),
+            keyText = Color.parseColor("#052E16"),
+            activeKeyText = Color.WHITE,
+            dialogBg = Color.parseColor("#F7FEF9"),
+            dialogBorder = Color.parseColor("#86EFAC"),
+            dialogSurface = Color.parseColor("#ECFDF5"),
+            dialogText = Color.parseColor("#064E3B"),
+            previewBg = Color.parseColor("#F0FDF4"),
+            previewShadow = Color.parseColor("#5522C55E"),
+            previewBorder = Color.parseColor("#6EE7B7")
+        ),
+        LightThemePalette(
+            id = "sky_glow",
+            title = "স্কাই লাইট (আকাশী হালকা)",
+            keyboardBg = Color.parseColor("#E0F2FE"),
+            keyNormal = Color.parseColor("#F8FAFC"),
+            keyPressed = Color.parseColor("#E0F2FE"),
+            numberKeyNormal = Color.parseColor("#EDF7FF"),
+            numberKeyPressed = Color.parseColor("#BAE6FD"),
+            specialKeyNormal = Color.parseColor("#BAE6FD"),
+            specialKeyPressed = Color.parseColor("#7DD3FC"),
+            activeKeyBg = Color.parseColor("#0284C7"),
+            activeKeyPressed = Color.parseColor("#0EA5E9"),
+            keyText = Color.parseColor("#0C4A6E"),
+            activeKeyText = Color.WHITE,
+            dialogBg = Color.parseColor("#F8FCFF"),
+            dialogBorder = Color.parseColor("#7DD3FC"),
+            dialogSurface = Color.parseColor("#F0F9FF"),
+            dialogText = Color.parseColor("#082F49"),
+            previewBg = Color.parseColor("#F0F9FF"),
+            previewShadow = Color.parseColor("#550EA5E9"),
+            previewBorder = Color.parseColor("#7DD3FC")
+        ),
+        LightThemePalette(
+            id = "peach_sun",
+            title = "পিচ সানশাইন (উষ্ণ হালকা)",
+            keyboardBg = Color.parseColor("#FEF3C7"),
+            keyNormal = Color.parseColor("#FFFBEB"),
+            keyPressed = Color.parseColor("#FEF3C7"),
+            numberKeyNormal = Color.parseColor("#FFF7ED"),
+            numberKeyPressed = Color.parseColor("#FED7AA"),
+            specialKeyNormal = Color.parseColor("#FDE68A"),
+            specialKeyPressed = Color.parseColor("#FCD34D"),
+            activeKeyBg = Color.parseColor("#D97706"),
+            activeKeyPressed = Color.parseColor("#F59E0B"),
+            keyText = Color.parseColor("#451A03"),
+            activeKeyText = Color.WHITE,
+            dialogBg = Color.parseColor("#FFFDF7"),
+            dialogBorder = Color.parseColor("#FCD34D"),
+            dialogSurface = Color.parseColor("#FEF9E7"),
+            dialogText = Color.parseColor("#451A03"),
+            previewBg = Color.parseColor("#FFFBEB"),
+            previewShadow = Color.parseColor("#55F59E0B"),
+            previewBorder = Color.parseColor("#FBBF24")
+        ),
+        LightThemePalette(
+            id = "lavender_mist",
+            title = "ল্যাভেন্ডার লাইট (সফট পার্পল)",
+            keyboardBg = Color.parseColor("#EDE9FE"),
+            keyNormal = Color.parseColor("#FAF5FF"),
+            keyPressed = Color.parseColor("#F3E8FF"),
+            numberKeyNormal = Color.parseColor("#F5F3FF"),
+            numberKeyPressed = Color.parseColor("#DDD6FE"),
+            specialKeyNormal = Color.parseColor("#DDD6FE"),
+            specialKeyPressed = Color.parseColor("#C4B5FD"),
+            activeKeyBg = Color.parseColor("#7C3AED"),
+            activeKeyPressed = Color.parseColor("#8B5CF6"),
+            keyText = Color.parseColor("#2E1065"),
+            activeKeyText = Color.WHITE,
+            dialogBg = Color.parseColor("#FCFAFF"),
+            dialogBorder = Color.parseColor("#C4B5FD"),
+            dialogSurface = Color.parseColor("#F5F3FF"),
+            dialogText = Color.parseColor("#2E1065"),
+            previewBg = Color.parseColor("#FAF5FF"),
+            previewShadow = Color.parseColor("#558B5CF6"),
+            previewBorder = Color.parseColor("#C4B5FD")
+        )
+    )
+
+    private var currentTheme: LightThemePalette = lightThemes.first()
+
     private class KeyPressDrawable(
         private val normalBgColor: Int,
         private val pressedBgColor: Int,
@@ -129,7 +267,7 @@ class BijoyKeyboardService : InputMethodService() {
     private val maxRowHeightDp = 64
 
     private var isSettingsOpen = false
-    private var activeSettingsTab = "clipboard" // "clipboard", "size", or "count"
+    private var activeSettingsTab = "clipboard" // "clipboard", "size", "theme", or "count"
 
     private val clipboardItems = mutableListOf<ClipEntry>()
 
@@ -221,12 +359,16 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_7 to ('&' to "ঁ")
     )
 
+    private var keyboardContainerView: View? = null
+    private var rootOverlayFrame: FrameLayout? = null
     private lateinit var rowNumbers: LinearLayout
     private lateinit var row1: LinearLayout
     private lateinit var row2: LinearLayout
     private lateinit var row3: LinearLayout
     private lateinit var row4: LinearLayout
     private var floatingSettingsCard: LinearLayout? = null
+    private var keyHoverShadowCard: LinearLayout? = null
+    private var keyHoverLabelView: TextView? = null
 
     private val enNumbers = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
     private val bnNumbers = listOf("১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০")
@@ -253,6 +395,7 @@ class BijoyKeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         val inflated = layoutInflater.inflate(R.layout.keyboard_view, null)
+        keyboardContainerView = inflated
         rowNumbers = inflated.findViewById(R.id.rowNumbers)
         row1 = inflated.findViewById(R.id.row1)
         row2 = inflated.findViewById(R.id.row2)
@@ -269,19 +412,39 @@ class BijoyKeyboardService : InputMethodService() {
             )
             setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         }
+        rootOverlayFrame = rootFrame
         rootFrame.addView(inflated)
+
+        // বাটন টাচ করলে উপরের দিকে ভেসে ওঠা ছায়া ও ছবি প্রিভিউ কার্ড
+        val hoverLabel = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, (keyTextSp + 5f).coerceAtMost(24f))
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(currentTheme.keyText)
+        }
+        keyHoverLabelView = hoverLabel
+
+        val hoverCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            elevation = dp(14).toFloat()
+            translationZ = dp(14).toFloat()
+            alpha = 0.96f
+            background = buildHoverCardDrawable()
+            layoutParams = FrameLayout.LayoutParams(dp(44), dp(48))
+            addView(hoverLabel)
+        }
+        keyHoverShadowCard = hoverCard
+        rootFrame.addView(hoverCard)
 
         // একটু ন্যারো কিন্তু উঁচু/লম্বা ডায়ালগ বক্স যাতে স্ক্রল করতে সুবিধা হয়
         floatingSettingsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             setPadding(dp(7), dp(6), dp(7), dp(6))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F3F4F6"))
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.parseColor("#9CA3AF"))
-            }
-            elevation = dp(8).toFloat()
+            background = buildDialogCardDrawable()
+            elevation = dp(10).toFloat()
             val lp = FrameLayout.LayoutParams(
                 dp(278),
                 dp(240)
@@ -295,6 +458,60 @@ class BijoyKeyboardService : InputMethodService() {
         rootFrame.addView(floatingSettingsCard)
         renderKeyboard()
         return rootFrame
+    }
+
+    private fun buildHoverCardDrawable(): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(currentTheme.previewBg)
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(2), currentTheme.previewBorder)
+        }
+    }
+
+    private fun buildDialogCardDrawable(): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(currentTheme.dialogBg)
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(1.5f).toInt(), currentTheme.dialogBorder)
+        }
+    }
+
+    // বাটন টাচ করার সাথে সাথে উপরের দিকে সাইডে ভেসে ওঠা ছায়া/ছবি দেখানো
+    private fun showFloatingKeyShadow(anchorView: View, label: String) {
+        val root = rootOverlayFrame ?: return
+        val card = keyHoverShadowCard ?: return
+        val tv = keyHoverLabelView ?: return
+
+        tv.text = label
+        tv.setTextColor(currentTheme.keyText)
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, (keyTextSp + 5f).coerceAtMost(24f))
+        card.background = buildHoverCardDrawable()
+
+        val rootLoc = IntArray(2)
+        val viewLoc = IntArray(2)
+        root.getLocationInWindow(rootLoc)
+        anchorView.getLocationInWindow(viewLoc)
+
+        val cardW = dp(44)
+        val cardH = dp(48)
+        val relLeft = (viewLoc[0] - rootLoc[0]) + (anchorView.width / 2) - (cardW / 2) + dp(5)
+        val relTop = (viewLoc[1] - rootLoc[1]) - cardH - dp(6)
+
+        val clampedX = relLeft.coerceIn(dp(4), (root.width - cardW - dp(4)).coerceAtLeast(dp(4)))
+        val clampedY = relTop.coerceAtLeast(dp(2))
+
+        val lp = (card.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(cardW, cardH)
+        lp.width = cardW
+        lp.height = cardH
+        lp.leftMargin = clampedX
+        lp.topMargin = clampedY
+        card.layoutParams = lp
+        card.visibility = View.VISIBLE
+        card.bringToFront()
+    }
+
+    private fun hideFloatingKeyShadow() {
+        keyHoverShadowCard?.visibility = View.GONE
     }
 
     private fun createKeyStateDrawable(
@@ -322,6 +539,7 @@ class BijoyKeyboardService : InputMethodService() {
         radiusDp: Int,
         strokeColor: Int? = null,
         strokeWidthDp: Int = 0,
+        hoverLabel: String? = null,
         extraTouchListener: ((View, MotionEvent) -> Boolean)? = null
     ) {
         val drawable = createKeyStateDrawable(
@@ -335,8 +553,23 @@ class BijoyKeyboardService : InputMethodService() {
 
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> drawable.setPressed(true)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> drawable.setPressed(false)
+                MotionEvent.ACTION_DOWN -> {
+                    drawable.setPressed(true)
+                    if (hoverLabel != null) {
+                        showFloatingKeyShadow(v, hoverLabel)
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (hoverLabel != null) {
+                        showFloatingKeyShadow(v, hoverLabel)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    drawable.setPressed(false)
+                    if (hoverLabel != null) {
+                        hideFloatingKeyShadow()
+                    }
+                }
             }
             extraTouchListener?.invoke(v, event) ?: false
         }
@@ -378,6 +611,9 @@ class BijoyKeyboardService : InputMethodService() {
         rowHeightDp = prefs.getInt("row_height_dp", 46).coerceIn(minRowHeightDp, maxRowHeightDp)
         keyTextSp = (13f + ((rowHeightDp - minRowHeightDp) / 6f)).coerceIn(13f, 19f)
 
+        val savedThemeId = prefs.getString("theme_id", lightThemes.first().id)
+        currentTheme = lightThemes.find { it.id == savedThemeId } ?: lightThemes.first()
+
         val savedClips = prefs.getStringSet("saved_clips", emptySet()) ?: emptySet()
         savedClips.forEach { raw ->
             val isPinned = raw.startsWith("1|")
@@ -397,6 +633,7 @@ class BijoyKeyboardService : InputMethodService() {
         }.toSet()
         prefs.edit()
             .putInt("row_height_dp", rowHeightDp)
+            .putString("theme_id", currentTheme.id)
             .putStringSet("saved_clips", encoded)
             .apply()
     }
@@ -638,6 +875,9 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun renderKeyboard() {
+        keyboardContainerView?.setBackgroundColor(currentTheme.keyboardBg)
+        keyHoverShadowCard?.background = buildHoverCardDrawable()
+
         val h = dp(rowHeightDp)
         val numberRowHeight = ((h * 2) / 3).coerceAtLeast(dp(24))
 
@@ -661,7 +901,7 @@ class BijoyKeyboardService : InputMethodService() {
 
         val numbers = if (isBijoyMode) bnNumbers else enNumbers
         numbers.forEach { key ->
-            rowNumbers.addView(createKeyButton(key, 1f, isSpecial = false, isNumberRow = true) {
+            rowNumbers.addView(createKeyButton(key, 1f, isSpecial = false, isNumberRow = true, showHover = true) {
                 handleOnScreenKey(key)
             })
         }
@@ -672,31 +912,31 @@ class BijoyKeyboardService : InputMethodService() {
             val sRow3 = if (isShiftOn) symShiftRow3 else symRow3
 
             sRow1.forEach { key ->
-                row1.addView(createKeyButton(key, 1f, isSpecial = false) {
+                row1.addView(createKeyButton(key, 1f, isSpecial = false, showHover = true) {
                     commitText(key)
                 })
             }
 
-            row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen) {
+            row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen, showHover = false) {
                 toggleFloatingSettings()
             })
             sRow2.forEach { key ->
-                row2.addView(createKeyButton(key, 1f, isSpecial = false) {
+                row2.addView(createKeyButton(key, 1f, isSpecial = false, showHover = true) {
                     commitText(key)
                 })
             }
             if (isBijoyMode) {
-                row2.addView(createKeyButton("ৎ", 0.95f, isSpecial = true) {
+                row2.addView(createKeyButton("ৎ", 0.95f, isSpecial = true, showHover = true) {
                     handleOnScreenKey("ৎ")
                 })
             }
 
-            row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn) {
+            row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn, showHover = false) {
                 isShiftOn = !isShiftOn
                 renderKeyboard()
             })
             sRow3.forEach { key ->
-                row3.addView(createKeyButton(key, 1f, isSpecial = false) {
+                row3.addView(createKeyButton(key, 1f, isSpecial = false, showHover = true) {
                     commitText(key)
                 })
             }
@@ -708,13 +948,13 @@ class BijoyKeyboardService : InputMethodService() {
                 else -> bnRow1
             }
             keys1.forEach { key ->
-                row1.addView(createKeyButton(key, 1f, isSpecial = false) {
+                row1.addView(createKeyButton(key, 1f, isSpecial = false, showHover = true) {
                     handleOnScreenKey(key)
                     autoDisableShift()
                 })
             }
 
-            row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen) {
+            row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen, showHover = false) {
                 toggleFloatingSettings()
             })
 
@@ -724,7 +964,7 @@ class BijoyKeyboardService : InputMethodService() {
                 else -> bnRow2
             }
             keys2.forEach { key ->
-                row2.addView(createKeyButton(key, 1f, isSpecial = false) {
+                row2.addView(createKeyButton(key, 1f, isSpecial = false, showHover = true) {
                     handleOnScreenKey(key)
                     autoDisableShift()
                 })
@@ -732,13 +972,13 @@ class BijoyKeyboardService : InputMethodService() {
 
             if (isBijoyMode) {
                 val khondoLabel = if (isShiftOn) "ঃ" else "ৎ"
-                row2.addView(createKeyButton(khondoLabel, 0.95f, isSpecial = true) {
+                row2.addView(createKeyButton(khondoLabel, 0.95f, isSpecial = true, showHover = true) {
                     handleOnScreenKey(khondoLabel)
                     autoDisableShift()
                 })
             }
 
-            row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn) {
+            row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn, showHover = false) {
                 isShiftOn = !isShiftOn
                 renderKeyboard()
             })
@@ -752,12 +992,12 @@ class BijoyKeyboardService : InputMethodService() {
                 val lower = key.lowercase()
                 when (lower) {
                     "c" -> {
-                        // সাধারণ ট্যাপে 'C' উঠবে, কয়েক সেকেন্ড ধরে রাখলে (800ms) কপি হবে
                         row3.addView(createLongPressKeyButton(
                             label = key,
                             weight = 1f,
                             isSpecial = false,
                             longPressDurationMs = 800L,
+                            showHover = true,
                             onShortTap = {
                                 handleOnScreenKey(key)
                                 autoDisableShift()
@@ -778,6 +1018,7 @@ class BijoyKeyboardService : InputMethodService() {
                             weight = 1f,
                             isSpecial = false,
                             longPressDurationMs = 450L,
+                            showHover = true,
                             onShortTap = {
                                 handleOnScreenKey(key)
                                 autoDisableShift()
@@ -794,6 +1035,7 @@ class BijoyKeyboardService : InputMethodService() {
                             weight = 1f,
                             isSpecial = false,
                             longPressDurationMs = 450L,
+                            showHover = true,
                             onShortTap = {
                                 handleOnScreenKey(key)
                                 autoDisableShift()
@@ -805,7 +1047,7 @@ class BijoyKeyboardService : InputMethodService() {
                         ))
                     }
                     else -> {
-                        row3.addView(createKeyButton(key, 1f, isSpecial = false) {
+                        row3.addView(createKeyButton(key, 1f, isSpecial = false, showHover = true) {
                             handleOnScreenKey(key)
                             autoDisableShift()
                         })
@@ -817,18 +1059,18 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         // Ctrl বাটন এবং তার ঠিক পাশেই Alt বাটন
-        row4.addView(createKeyButton("Ctrl", 1.0f, isSpecial = true, isActive = isCtrlOn) {
+        row4.addView(createKeyButton("Ctrl", 1.0f, isSpecial = true, isActive = isCtrlOn, showHover = false) {
             isCtrlOn = !isCtrlOn
             renderKeyboard()
         })
 
-        row4.addView(createKeyButton("Alt", 1.0f, isSpecial = true, isActive = isAltOn) {
+        row4.addView(createKeyButton("Alt", 1.0f, isSpecial = true, isActive = isAltOn, showHover = false) {
             isAltOn = !isAltOn
             renderKeyboard()
         })
 
         val symBtnLabel = if (isSymbolMode) "কAঅ" else "?123"
-        row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode) {
+        row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode, showHover = false) {
             isSymbolMode = !isSymbolMode
             isShiftOn = false
             renderKeyboard()
@@ -837,17 +1079,17 @@ class BijoyKeyboardService : InputMethodService() {
         val spaceLabel = if (isBijoyMode) "বিজয় বাংলা ⇄" else "English ⇄"
         row4.addView(createSwipeSpaceButton(spaceLabel, 3.65f))
 
-        row4.addView(createKeyButton(",", 0.9f, isSpecial = true) {
+        row4.addView(createKeyButton(",", 0.9f, isSpecial = true, showHover = true) {
             resetBijoyComposer()
             commitText(",")
         })
 
         val rightSymbol = if (isBijoyMode) "।" else "."
-        row4.addView(createKeyButton(rightSymbol, 0.9f, isSpecial = true) {
+        row4.addView(createKeyButton(rightSymbol, 0.9f, isSpecial = true, showHover = true) {
             handleOnScreenKey(rightSymbol)
         })
 
-        row4.addView(createKeyButton("↵", 1.25f, isSpecial = true) {
+        row4.addView(createKeyButton("↵", 1.25f, isSpecial = true, showHover = false) {
             resetBijoyComposer()
             handleEnter()
         })
@@ -878,6 +1120,7 @@ class BijoyKeyboardService : InputMethodService() {
             card.visibility = View.GONE
             return
         }
+        card.background = buildDialogCardDrawable()
         card.visibility = View.VISIBLE
         card.removeAllViews()
 
@@ -897,7 +1140,7 @@ class BijoyKeyboardService : InputMethodService() {
             maxLines = 1
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.6f)
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#111827"))
+            setTextColor(currentTheme.dialogText)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.1f).apply {
                 rightMargin = dp(3)
             }
@@ -955,23 +1198,23 @@ class BijoyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(26)
+                dp(25)
             ).apply {
                 bottomMargin = dp(4)
             }
         }
 
         val clipBtn = createRoundedButton(
-            label = "ক্লিপবোর্ড (${clipboardItems.size})",
-            bgColor = if (activeSettingsTab == "clipboard") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"),
-            pressedBgColor = if (activeSettingsTab == "clipboard") Color.parseColor("#22C55E") else Color.parseColor("#E5E7EB"),
-            txtColor = if (activeSettingsTab == "clipboard") Color.WHITE else Color.parseColor("#111827"),
-            textSp = 10f,
+            label = "ক্লিপ (${clipboardItems.size})",
+            bgColor = if (activeSettingsTab == "clipboard") currentTheme.activeKeyBg else currentTheme.specialKeyNormal,
+            pressedBgColor = if (activeSettingsTab == "clipboard") currentTheme.activeKeyPressed else currentTheme.specialKeyPressed,
+            txtColor = if (activeSettingsTab == "clipboard") currentTheme.activeKeyText else currentTheme.dialogText,
+            textSp = 9.5f,
             radiusDp = 8,
             padH = 2,
             padV = 0
         ).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.15f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.95f).apply {
                 rightMargin = dp(2)
             }
             setOnClickListener {
@@ -983,17 +1226,17 @@ class BijoyKeyboardService : InputMethodService() {
 
         val sizeBtn = createRoundedButton(
             label = "সাইজ (${rowHeightDp})",
-            bgColor = if (activeSettingsTab == "size") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"),
-            pressedBgColor = if (activeSettingsTab == "size") Color.parseColor("#22C55E") else Color.parseColor("#E5E7EB"),
-            txtColor = if (activeSettingsTab == "size") Color.WHITE else Color.parseColor("#111827"),
-            textSp = 10f,
+            bgColor = if (activeSettingsTab == "size") currentTheme.activeKeyBg else currentTheme.specialKeyNormal,
+            pressedBgColor = if (activeSettingsTab == "size") currentTheme.activeKeyPressed else currentTheme.specialKeyPressed,
+            txtColor = if (activeSettingsTab == "size") currentTheme.activeKeyText else currentTheme.dialogText,
+            textSp = 9.5f,
             radiusDp = 8,
             padH = 2,
             padV = 0
         ).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.95f).apply {
-                leftMargin = dp(2)
-                rightMargin = dp(2)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.85f).apply {
+                leftMargin = dp(1)
+                rightMargin = dp(1)
             }
             setOnClickListener {
                 activeSettingsTab = "size"
@@ -1001,20 +1244,37 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        // সেটিংস ডায়ালগ বক্সে কিবোর্ড সিলেক্ট বাটন
-        val switchKbBtn = createRoundedButton(
-            label = "⌨ চেন্জ",
-            bgColor = Color.parseColor("#2563EB"),
-            pressedBgColor = Color.parseColor("#3B82F6"),
-            txtColor = Color.WHITE,
-            textSp = 10f,
+        val themeBtn = createRoundedButton(
+            label = "থিম",
+            bgColor = if (activeSettingsTab == "theme") currentTheme.activeKeyBg else currentTheme.specialKeyNormal,
+            pressedBgColor = if (activeSettingsTab == "theme") currentTheme.activeKeyPressed else currentTheme.specialKeyPressed,
+            txtColor = if (activeSettingsTab == "theme") currentTheme.activeKeyText else currentTheme.dialogText,
+            textSp = 9.5f,
             radiusDp = 8,
             padH = 2,
             padV = 0
         ).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.95f).apply {
-                leftMargin = dp(2)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.65f).apply {
+                leftMargin = dp(1)
+                rightMargin = dp(2)
             }
+            setOnClickListener {
+                activeSettingsTab = "theme"
+                renderFloatingSettings()
+            }
+        }
+
+        val switchKbBtn = createRoundedButton(
+            label = "⌨পরিবর্তন",
+            bgColor = Color.parseColor("#2563EB"),
+            pressedBgColor = Color.parseColor("#3B82F6"),
+            txtColor = Color.WHITE,
+            textSp = 9.5f,
+            radiusDp = 8,
+            padH = 2,
+            padV = 0
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.85f)
             setOnClickListener {
                 showKeyboardSwitcher()
             }
@@ -1022,10 +1282,64 @@ class BijoyKeyboardService : InputMethodService() {
 
         tabRow.addView(clipBtn)
         tabRow.addView(sizeBtn)
+        tabRow.addView(themeBtn)
         tabRow.addView(switchKbBtn)
         card.addView(tabRow)
 
-        if (activeSettingsTab == "count") {
+        if (activeSettingsTab == "theme") {
+            val scrollView = ScrollView(this).apply {
+                isVerticalScrollBarEnabled = true
+                isScrollbarFadingEnabled = false
+                overScrollMode = View.OVER_SCROLL_ALWAYS
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+            }
+
+            val themeContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+
+            lightThemes.forEach { palette ->
+                val selected = palette.id == currentTheme.id
+                val rowItem = createRoundedButton(
+                    label = if (selected) "✓ ${palette.title}" else palette.title,
+                    bgColor = if (selected) currentTheme.activeKeyBg else palette.keyNormal,
+                    pressedBgColor = if (selected) currentTheme.activeKeyPressed else palette.keyPressed,
+                    txtColor = if (selected) currentTheme.activeKeyText else palette.keyText,
+                    textSp = 10.5f,
+                    radiusDp = 8,
+                    padH = 6,
+                    padV = 0,
+                    strokeColor = palette.previewBorder,
+                    strokeWidthDp = 1
+                ).apply {
+                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(29)
+                    ).apply {
+                        bottomMargin = dp(3)
+                    }
+                    setOnClickListener {
+                        currentTheme = palette
+                        savePrefs()
+                        renderKeyboard()
+                        renderFloatingSettings()
+                    }
+                }
+                themeContainer.addView(rowItem)
+            }
+
+            scrollView.addView(themeContainer)
+            card.addView(scrollView)
+        } else if (activeSettingsTab == "count") {
             val ic = currentInputConnection
             val selectedText = ic?.getSelectedText(0)?.toString()
             val textToCount = if (!selectedText.isNullOrEmpty()) {
@@ -1049,9 +1363,9 @@ class BijoyKeyboardService : InputMethodService() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(6), dp(6), dp(6), dp(6))
                 background = GradientDrawable().apply {
-                    setColor(Color.WHITE)
+                    setColor(currentTheme.dialogSurface)
                     cornerRadius = dp(8).toFloat()
-                    setStroke(dp(1), Color.parseColor("#D1D5DB"))
+                    setStroke(dp(1), currentTheme.dialogBorder)
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1068,7 +1382,7 @@ class BijoyKeyboardService : InputMethodService() {
                     "শর্টকাট: Alt + C"
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#111827"))
+                setTextColor(currentTheme.dialogText)
             }
 
             countBox.addView(countTv)
@@ -1111,7 +1425,7 @@ class BijoyKeyboardService : InputMethodService() {
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#111827"))
+                setTextColor(currentTheme.dialogText)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f)
             }
 
@@ -1147,7 +1461,7 @@ class BijoyKeyboardService : InputMethodService() {
                 val emptyTv = TextView(this).apply {
                     text = "ক্লিপবোর্ড খালি। C ধরে রাখলে কপি বা V ধরে রাখলে পেস্ট হবে।"
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                    setTextColor(Color.parseColor("#374151"))
+                    setTextColor(currentTheme.dialogText)
                     setPadding(dp(2), dp(6), dp(2), dp(4))
                 }
                 card.addView(emptyTv)
@@ -1185,9 +1499,9 @@ class BijoyKeyboardService : InputMethodService() {
                     val prefix = if (entry.pinned) "📌 " else ""
                     val pasteItemBtn = createRoundedButton(
                         label = prefix + entry.text.replace("\n", " "),
-                        bgColor = if (entry.pinned) Color.parseColor("#FEF3C7") else Color.WHITE,
-                        pressedBgColor = if (entry.pinned) Color.parseColor("#FDE68A") else Color.parseColor("#E5E7EB"),
-                        txtColor = Color.parseColor("#111827"),
+                        bgColor = if (entry.pinned) Color.parseColor("#FEF3C7") else currentTheme.dialogSurface,
+                        pressedBgColor = if (entry.pinned) Color.parseColor("#FDE68A") else currentTheme.keyPressed,
+                        txtColor = currentTheme.dialogText,
                         textSp = 11f,
                         radiusDp = 8,
                         padH = 5,
@@ -1205,9 +1519,9 @@ class BijoyKeyboardService : InputMethodService() {
 
                     val pinBtn = createRoundedButton(
                         label = if (entry.pinned) "📌" else "📍",
-                        bgColor = if (entry.pinned) Color.parseColor("#F59E0B") else Color.parseColor("#E5E7EB"),
-                        pressedBgColor = if (entry.pinned) Color.parseColor("#FBBF24") else Color.parseColor("#D1D5DB"),
-                        txtColor = Color.parseColor("#111827"),
+                        bgColor = if (entry.pinned) Color.parseColor("#F59E0B") else currentTheme.specialKeyNormal,
+                        pressedBgColor = if (entry.pinned) Color.parseColor("#FBBF24") else currentTheme.specialKeyPressed,
+                        txtColor = currentTheme.dialogText,
                         textSp = 10f,
                         radiusDp = 8,
                         padH = 0,
@@ -1258,14 +1572,14 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun createSwipeSpaceButton(label: String, weight: Float): Button {
-        val btn = createKeyButton(label, weight, isSpecial = false, isActive = false, onClick = {})
+        val btn = createKeyButton(label, weight, isSpecial = false, isActive = false, showHover = false, onClick = {})
         val swipeThreshold = dp(36).toFloat()
         var downX = 0f
         var swipeSwitched = false
 
         val drawable = createKeyStateDrawable(
-            normalBgColor = Color.WHITE,
-            pressedBgColor = Color.parseColor("#E5E7EB"),
+            normalBgColor = currentTheme.keyNormal,
+            pressedBgColor = currentTheme.keyPressed,
             radiusDp = 4
         )
         btn.background = drawable
@@ -1317,9 +1631,9 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun createRepeatingBackspaceButton(label: String, weight: Float): Button {
-        val normalBg = Color.parseColor("#9CA3AF")
-        val pressedBg = Color.parseColor("#B4BCC8")
-        val btn = createKeyButton(label, weight, isSpecial = true, isActive = false, onClick = {})
+        val normalBg = currentTheme.specialKeyNormal
+        val pressedBg = currentTheme.specialKeyPressed
+        val btn = createKeyButton(label, weight, isSpecial = true, isActive = false, showHover = false, onClick = {})
         val handler = Handler(Looper.getMainLooper())
         var isHeld = false
 
@@ -1673,6 +1987,7 @@ class BijoyKeyboardService : InputMethodService() {
         isSpecial: Boolean,
         isActive: Boolean = false,
         isNumberRow: Boolean = false,
+        showHover: Boolean = true,
         onClick: () -> Unit
     ): Button {
         return Button(this).apply {
@@ -1684,25 +1999,26 @@ class BijoyKeyboardService : InputMethodService() {
             setPadding(0, 0, 0, 0)
 
             val normalBg = when {
-                isActive -> Color.parseColor("#16A34A")
-                isSpecial -> Color.parseColor("#9CA3AF")
-                isNumberRow -> Color.parseColor("#DCE2EA")
-                else -> Color.WHITE
+                isActive -> currentTheme.activeKeyBg
+                isSpecial -> currentTheme.specialKeyNormal
+                isNumberRow -> currentTheme.numberKeyNormal
+                else -> currentTheme.keyNormal
             }
             val pressedBg = when {
-                isActive -> Color.parseColor("#22C55E")
-                isSpecial -> Color.parseColor("#B4BCC8")
-                isNumberRow -> Color.parseColor("#C7D0DC")
-                else -> Color.parseColor("#E8EEF6")
+                isActive -> currentTheme.activeKeyPressed
+                isSpecial -> currentTheme.specialKeyPressed
+                isNumberRow -> currentTheme.numberKeyPressed
+                else -> currentTheme.keyPressed
             }
-            val txtColor = if (isActive) Color.WHITE else Color.parseColor("#111827")
+            val txtColor = if (isActive) currentTheme.activeKeyText else currentTheme.keyText
 
             setTextColor(txtColor)
             attachPressBlurFeedback(
                 view = this,
                 normalBgColor = normalBg,
                 pressedBgColor = pressedBg,
-                radiusDp = 4
+                radiusDp = 4,
+                hoverLabel = if (showHover) label else null
             )
 
             layoutParams = LinearLayout.LayoutParams(
@@ -1722,12 +2038,14 @@ class BijoyKeyboardService : InputMethodService() {
         weight: Float,
         isSpecial: Boolean,
         longPressDurationMs: Long = 450L,
+        showHover: Boolean = true,
         onShortTap: () -> Unit,
         onLongPress: () -> Unit
     ): Button {
-        val normalBg = if (isSpecial) Color.parseColor("#9CA3AF") else Color.WHITE
-        val pressedBg = if (isSpecial) Color.parseColor("#B4BCC8") else Color.parseColor("#E8EEF6")
-        val btn = createKeyButton(label, weight, isSpecial, isActive = false, onClick = {})
+        val normalBg = if (isSpecial) currentTheme.specialKeyNormal else currentTheme.keyNormal
+        val pressedBg = if (isSpecial) currentTheme.specialKeyPressed else currentTheme.keyPressed
+        val btn = createKeyButton(label, weight, isSpecial, isActive = false, showHover = false, onClick = {})
+        btn.setTextColor(currentTheme.keyText)
         val handler = Handler(Looper.getMainLooper())
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         var longPressTriggered = false
@@ -1744,6 +2062,7 @@ class BijoyKeyboardService : InputMethodService() {
             normalBgColor = normalBg,
             pressedBgColor = pressedBg,
             radiusDp = 4,
+            hoverLabel = if (showHover) label else null,
             extraTouchListener = { v, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
