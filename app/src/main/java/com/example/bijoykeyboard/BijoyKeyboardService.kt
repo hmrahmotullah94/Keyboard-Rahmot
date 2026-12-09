@@ -415,7 +415,6 @@ class BijoyKeyboardService : InputMethodService() {
         rootOverlayFrame = rootFrame
         rootFrame.addView(inflated)
 
-        // বাটন টাচ করলে উপরের দিকে ভেসে ওঠা ছায়া ও ছবি প্রিভিউ কার্ড
         val hoverLabel = TextView(this).apply {
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, (keyTextSp + 5f).coerceAtMost(24f))
@@ -438,7 +437,6 @@ class BijoyKeyboardService : InputMethodService() {
         keyHoverShadowCard = hoverCard
         rootFrame.addView(hoverCard)
 
-        // একটু ন্যারো কিন্তু উঁচু/লম্বা ডায়ালগ বক্স যাতে স্ক্রল করতে সুবিধা হয়
         floatingSettingsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -472,11 +470,10 @@ class BijoyKeyboardService : InputMethodService() {
         return GradientDrawable().apply {
             setColor(currentTheme.dialogBg)
             cornerRadius = dp(12).toFloat()
-            setStroke(dp(1.5f).toInt(), currentTheme.dialogBorder)
+            setStroke(dp(2), currentTheme.dialogBorder)
         }
     }
 
-    // বাটন টাচ করার সাথে সাথে উপরের দিকে সাইডে ভেসে ওঠা ছায়া/ছবি দেখানো
     private fun showFloatingKeyShadow(anchorView: View, label: String) {
         val root = rootOverlayFrame ?: return
         val card = keyHoverShadowCard ?: return
@@ -660,7 +657,6 @@ class BijoyKeyboardService : InputMethodService() {
         return meta
     }
 
-    // ফিজিক্যাল কিবোর্ডের মতো metaState সহ KeyEvent পাঠানো
     private fun sendPhysicalStyleKeyEvent(keyCode: Int, ctrl: Boolean, alt: Boolean, shift: Boolean): Boolean {
         val ic = currentInputConnection ?: return false
         val now = SystemClock.uptimeMillis()
@@ -717,21 +713,18 @@ class BijoyKeyboardService : InputMethodService() {
         shiftActive: Boolean,
         fromSoftwareKey: Boolean
     ): Boolean {
-        // Ctrl + Alt + B -> ল্যাঙ্গুয়েজ চেঞ্জ
         if (ctrlActive && altActive && keyCode == KeyEvent.KEYCODE_B) {
             toggleLanguageMode()
             clearModifiersAndRender()
             return true
         }
 
-        // Alt + C -> কাউন্ট ডায়ালগ বক্স
         if (altActive && !ctrlActive && keyCode == KeyEvent.KEYCODE_C) {
             openCountDialog()
             clearModifiersAndRender()
             return true
         }
 
-        // Ctrl + Space -> ল্যাঙ্গুয়েজ চেঞ্জ
         if (ctrlActive && !altActive && keyCode == KeyEvent.KEYCODE_SPACE) {
             toggleLanguageMode()
             clearModifiersAndRender()
@@ -763,7 +756,6 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        // সফটওয়্যার কিবোর্ডে Ctrl বা Alt অন থাকলে অন্য কি-এর জন্য ফিজিক্যাল কিবোর্ডের মতো metaState সহ KeyEvent পাঠান
         if (fromSoftwareKey && (ctrlActive || altActive)) {
             val sent = sendPhysicalStyleKeyEvent(
                 keyCode = keyCode,
@@ -1058,7 +1050,6 @@ class BijoyKeyboardService : InputMethodService() {
             row3.addView(createRepeatingBackspaceButton("⌫", 1.25f))
         }
 
-        // Ctrl বাটন এবং তার ঠিক পাশেই Alt বাটন
         row4.addView(createKeyButton("Ctrl", 1.0f, isSpecial = true, isActive = isCtrlOn, showHover = false) {
             isCtrlOn = !isCtrlOn
             renderKeyboard()
@@ -1146,7 +1137,6 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        // অরিজিনাল ফেসবুক লোগোর স্টাইলে বোল্ড সবুজ 'f'
         val fbGreen = Color.parseColor("#16A34A")
         val fbSpannable = SpannableString("f").apply {
             setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
