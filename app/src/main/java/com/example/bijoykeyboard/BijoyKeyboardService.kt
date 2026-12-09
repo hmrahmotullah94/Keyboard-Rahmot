@@ -18,6 +18,7 @@ import android.inputmethodservice.InputMethodService
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -25,6 +26,7 @@ import android.text.style.StyleSpan
 import android.text.style.URLSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -127,7 +129,7 @@ class BijoyKeyboardService : InputMethodService() {
     private val maxRowHeightDp = 64
 
     private var isSettingsOpen = false
-    private var activeSettingsTab = "clipboard" // "clipboard" or "size"
+    private var activeSettingsTab = "clipboard" // "clipboard", "size", or "count"
 
     private val clipboardItems = mutableListOf<ClipEntry>()
 
@@ -407,45 +409,155 @@ class BijoyKeyboardService : InputMethodService() {
         clipboardItems.addAll(normalList)
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (event == null) return super.onKeyDown(keyCode, event)
+    private fun buildModifierMetaState(ctrl: Boolean, alt: Boolean, shift: Boolean): Int {
+        var meta = 0
+        if (ctrl) {
+            meta = meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        }
+        if (alt) {
+            meta = meta or KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
+        }
+        if (shift) {
+            meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        }
+        return meta
+    }
 
-        val ctrlActive = event.isCtrlPressed || isCtrlOn
+    // ফিজিক্যাল কিবোর্ডের মতো metaState সহ KeyEvent পাঠানো
+    private fun sendPhysicalStyleKeyEvent(keyCode: Int, ctrl: Boolean, alt: Boolean, shift: Boolean): Boolean {
+        val ic = currentInputConnection ?: return false
+        val now = SystemClock.uptimeMillis()
+        val meta = buildModifierMetaState(ctrl = ctrl, alt = alt, shift = shift)
 
-        if (ctrlActive && keyCode == KeyEvent.KEYCODE_SPACE) {
+        val downEvent = KeyEvent(
+            now,
+            now,
+            KeyEvent.ACTION_DOWN,
+            keyCode,
+            0,
+            meta,
+            KeyCharacterMap.VIRTUAL_KEYBOARD,
+            0,
+            KeyEvent.FLAG_FROM_SYSTEM
+        )
+        val upEvent = KeyEvent(
+            now,
+            now,
+            KeyEvent.ACTION_UP,
+            keyCode,
+            0,
+            meta,
+            KeyCharacterMap.VIRTUAL_KEYBOARD,
+            0,
+            KeyEvent.FLAG_FROM_SYSTEM
+        )
+
+        val dOk = ic.sendKeyEvent(downEvent)
+        val uOk = ic.sendKeyEvent(upEvent)
+        return dOk || uOk
+    }
+
+    private fun clearModifiersAndRender() {
+        val hadModifier = isCtrlOn || isAltOn || isShiftOn
+        isCtrlOn = false
+        isAltOn = false
+        isShiftOn = false
+        if (hadModifier) {
+            renderKeyboard()
+        }
+    }
+
+    private fun openCountDialog() {
+        isSettingsOpen = true
+        activeSettingsTab = "count"
+        renderFloatingSettings()
+    }
+
+    private fun handleModifierCombo(
+        keyCode: Int,
+        ctrlActive: Boolean,
+        altActive: Boolean,
+        shiftActive: Boolean,
+        fromSoftwareKey: Boolean
+    ): Boolean {
+        // Ctrl + Alt + B -> ল্যাঙ্গুয়েজ চেঞ্জ
+        if (ctrlActive && altActive && keyCode == KeyEvent.KEYCODE_B) {
             toggleLanguageMode()
-            isShiftOn = false
-            isCtrlOn = false
-            isAltOn = false
+            clearModifiersAndRender()
             return true
         }
 
-        if (ctrlActive) {
+        // Alt + C -> কাউন্ট ডায়ালগ বক্স
+        if (altActive && !ctrlActive && keyCode == KeyEvent.KEYCODE_C) {
+            openCountDialog()
+            clearModifiersAndRender()
+            return true
+        }
+
+        // Ctrl + Space -> ল্যাঙ্গুয়েজ চেঞ্জ
+        if (ctrlActive && !altActive && keyCode == KeyEvent.KEYCODE_SPACE) {
+            toggleLanguageMode()
+            clearModifiersAndRender()
+            return true
+        }
+
+        if (ctrlActive && !altActive) {
             when (keyCode) {
                 KeyEvent.KEYCODE_A -> {
                     performSelectAll()
-                    isCtrlOn = false
-                    renderKeyboard()
+                    clearModifiersAndRender()
                     return true
                 }
                 KeyEvent.KEYCODE_C -> {
                     performCopy()
-                    isCtrlOn = false
-                    renderKeyboard()
+                    clearModifiersAndRender()
                     return true
                 }
                 KeyEvent.KEYCODE_V -> {
                     performPaste()
-                    isCtrlOn = false
-                    renderKeyboard()
+                    clearModifiersAndRender()
                     return true
                 }
                 KeyEvent.KEYCODE_X -> {
                     performCut()
-                    isCtrlOn = false
-                    renderKeyboard()
+                    clearModifiersAndRender()
                     return true
                 }
+            }
+        }
+
+        // সফটওয়্যার কিবোর্ডে Ctrl বা Alt অন থাকলে অন্য কি-এর জন্য ফিজিক্যাল কিবোর্ডের মতো metaState সহ KeyEvent পাঠান
+        if (fromSoftwareKey && (ctrlActive || altActive)) {
+            val sent = sendPhysicalStyleKeyEvent(
+                keyCode = keyCode,
+                ctrl = ctrlActive,
+                alt = altActive,
+                shift = shiftActive
+            )
+            clearModifiersAndRender()
+            return sent
+        }
+
+        return false
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (event == null) return super.onKeyDown(keyCode, event)
+
+        val ctrlActive = event.isCtrlPressed || isCtrlOn
+        val altActive = event.isAltPressed || isAltOn
+        val shiftActive = event.isShiftPressed || isShiftOn
+
+        if (ctrlActive || altActive) {
+            if (handleModifierCombo(
+                    keyCode = keyCode,
+                    ctrlActive = ctrlActive,
+                    altActive = altActive,
+                    shiftActive = shiftActive,
+                    fromSoftwareKey = false
+                )
+            ) {
+                return true
             }
         }
 
@@ -468,7 +580,6 @@ class BijoyKeyboardService : InputMethodService() {
             return super.onKeyDown(keyCode, event)
         }
 
-        val shiftActive = event.isShiftPressed || isShiftOn
         val entry = if (shiftActive) {
             physicalShiftMap[keyCode] ?: physicalNormalMap[keyCode]
         } else {
@@ -632,8 +743,12 @@ class BijoyKeyboardService : InputMethodService() {
                 when (lower) {
                     "c" -> {
                         row3.addView(createKeyButton(key, 1f, isSpecial = false) {
-                            performCopy()
-                            autoDisableShift()
+                            if (isCtrlOn || isAltOn) {
+                                handleOnScreenKey(key)
+                            } else {
+                                performCopy()
+                                autoDisableShift()
+                            }
                         })
                     }
                     "v" -> {
@@ -725,6 +840,9 @@ class BijoyKeyboardService : InputMethodService() {
         isSettingsOpen = !isSettingsOpen
         val card = floatingSettingsCard ?: return
         if (isSettingsOpen) {
+            if (activeSettingsTab == "count") {
+                activeSettingsTab = "clipboard"
+            }
             syncSystemClipboard()
             card.visibility = View.VISIBLE
             renderFloatingSettings()
@@ -778,7 +896,7 @@ class BijoyKeyboardService : InputMethodService() {
             pressedBgColor = Color.parseColor("#F0FDF4"),
             txtColor = fbGreen,
             textSp = 15.5f,
-            radiusDp = 900,
+            radiusDp = 999,
             padH = 0,
             padV = 0,
             strokeColor = Color.parseColor("#86EFAC"),
@@ -886,7 +1004,55 @@ class BijoyKeyboardService : InputMethodService() {
         tabRow.addView(switchKbBtn)
         card.addView(tabRow)
 
-        if (activeSettingsTab == "size") {
+        if (activeSettingsTab == "count") {
+            val ic = currentInputConnection
+            val selectedText = ic?.getSelectedText(0)?.toString()
+            val textToCount = if (!selectedText.isNullOrEmpty()) {
+                selectedText
+            } else {
+                val before = ic?.getTextBeforeCursor(10000, 0)?.toString() ?: ""
+                val after = ic?.getTextAfterCursor(10000, 0)?.toString() ?: ""
+                before + after
+            }
+
+            val totalChars = textToCount.length
+            val noSpaceChars = textToCount.replace("\\s".toRegex(), "").length
+            val wordCount = if (textToCount.trim().isEmpty()) {
+                0
+            } else {
+                textToCount.trim().split("\\s+".toRegex()).size
+            }
+            val sourceLabel = if (!selectedText.isNullOrEmpty()) "সিলেক্টেড টেক্সট" else "সম্পূর্ণ ইনপুট"
+
+            val countBox = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                background = GradientDrawable().apply {
+                    setColor(Color.WHITE)
+                    cornerRadius = dp(8).toFloat()
+                    setStroke(dp(1), Color.parseColor("#D1D5DB"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+            }
+
+            val countTv = TextView(this).apply {
+                text = "কাউন্ট ($sourceLabel)\n\n" +
+                    "শব্দ (Words): $wordCount\n" +
+                    "অক্ষর (Chars): $totalChars\n" +
+                    "স্পেস ছাড়া: $noSpaceChars\n\n" +
+                    "শর্টকাট: Alt + C"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#111827"))
+            }
+
+            countBox.addView(countTv)
+            card.addView(countBox)
+        } else if (activeSettingsTab == "size") {
             val arrowRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1103,8 +1269,18 @@ class BijoyKeyboardService : InputMethodService() {
                     v.isPressed = false
                     drawable.setPressed(false)
                     if (!swipeSwitched) {
-                        resetBijoyComposer()
-                        commitText(" ")
+                        if (isCtrlOn || isAltOn) {
+                            handleModifierCombo(
+                                keyCode = KeyEvent.KEYCODE_SPACE,
+                                ctrlActive = isCtrlOn,
+                                altActive = isAltOn,
+                                shiftActive = isShiftOn,
+                                fromSoftwareKey = true
+                            )
+                        } else {
+                            resetBijoyComposer()
+                            commitText(" ")
+                        }
                     }
                     true
                 }
@@ -1144,6 +1320,18 @@ class BijoyKeyboardService : InputMethodService() {
         btn.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (isCtrlOn || isAltOn) {
+                        v.isPressed = true
+                        drawable.setPressed(true)
+                        handleModifierCombo(
+                            keyCode = KeyEvent.KEYCODE_DEL,
+                            ctrlActive = isCtrlOn,
+                            altActive = isAltOn,
+                            shiftActive = isShiftOn,
+                            fromSoftwareKey = true
+                        )
+                        return@setOnTouchListener true
+                    }
                     isHeld = true
                     v.isPressed = true
                     drawable.setPressed(true)
@@ -1254,12 +1442,66 @@ class BijoyKeyboardService : InputMethodService() {
         savePrefs()
     }
 
+    private fun labelToKeyCode(label: String): Int? {
+        return when (label.lowercase()) {
+            "q", "ঙ", "ং" -> KeyEvent.KEYCODE_Q
+            "w", "য", "য়" -> KeyEvent.KEYCODE_W
+            "e", "ড", "ঢ" -> KeyEvent.KEYCODE_E
+            "r", "প", "ফ" -> KeyEvent.KEYCODE_R
+            "t", "ট", "ঠ" -> KeyEvent.KEYCODE_T
+            "y", "চ", "ছ" -> KeyEvent.KEYCODE_Y
+            "u", "জ", "ঝ" -> KeyEvent.KEYCODE_U
+            "i", "হ", "ঞ" -> KeyEvent.KEYCODE_I
+            "o", "গ", "ঘ" -> KeyEvent.KEYCODE_O
+            "p", "ড়", "ঢ়" -> KeyEvent.KEYCODE_P
+            "a", "ৃ", "র্" -> KeyEvent.KEYCODE_A
+            "s", "ু", "ূ" -> KeyEvent.KEYCODE_S
+            "d", "ি", "ী" -> KeyEvent.KEYCODE_D
+            "f", "া", "অ" -> KeyEvent.KEYCODE_F
+            "g", "্", "।" -> KeyEvent.KEYCODE_G
+            "h", "ব", "ভ" -> KeyEvent.KEYCODE_H
+            "j", "ক", "খ" -> KeyEvent.KEYCODE_J
+            "k", "ত", "থ" -> KeyEvent.KEYCODE_K
+            "l", "দ", "ধ" -> KeyEvent.KEYCODE_L
+            "z", "্র", "্য" -> KeyEvent.KEYCODE_Z
+            "x", "ও", "ৗ" -> KeyEvent.KEYCODE_X
+            "c", "ে", "ৈ" -> KeyEvent.KEYCODE_C
+            "v", "র", "ল" -> KeyEvent.KEYCODE_V
+            "b", "ন", "ণ" -> KeyEvent.KEYCODE_B
+            "n", "স", "ষ" -> KeyEvent.KEYCODE_N
+            "m", "ম", "শ" -> KeyEvent.KEYCODE_M
+            "0", "০" -> KeyEvent.KEYCODE_0
+            "1", "১" -> KeyEvent.KEYCODE_1
+            "2", "২" -> KeyEvent.KEYCODE_2
+            "3", "৩" -> KeyEvent.KEYCODE_3
+            "4", "৪" -> KeyEvent.KEYCODE_4
+            "5", "৫" -> KeyEvent.KEYCODE_5
+            "6", "৬" -> KeyEvent.KEYCODE_6
+            "7", "৭" -> KeyEvent.KEYCODE_7
+            "8", "৮" -> KeyEvent.KEYCODE_8
+            "9", "৯" -> KeyEvent.KEYCODE_9
+            " " -> KeyEvent.KEYCODE_SPACE
+            else -> null
+        }
+    }
+
     private fun handleOnScreenKey(label: String) {
-        if (isCtrlOn && (label.equals("a", ignoreCase = true) || label == "ৃ")) {
-            performSelectAll()
-            isCtrlOn = false
-            renderKeyboard()
-            return
+        if (isCtrlOn || isAltOn) {
+            val mappedKeyCode = labelToKeyCode(label)
+            if (mappedKeyCode != null) {
+                if (handleModifierCombo(
+                        keyCode = mappedKeyCode,
+                        ctrlActive = isCtrlOn,
+                        altActive = isAltOn,
+                        shiftActive = isShiftOn,
+                        fromSoftwareKey = true
+                    )
+                ) {
+                    return
+                }
+            } else {
+                clearModifiersAndRender()
+            }
         }
 
         if (!isBijoyMode) {
@@ -1542,6 +1784,16 @@ class BijoyKeyboardService : InputMethodService() {
 
     private fun handleEnter() {
         val ic = currentInputConnection ?: return
+        if (isCtrlOn || isAltOn) {
+            handleModifierCombo(
+                keyCode = KeyEvent.KEYCODE_ENTER,
+                ctrlActive = isCtrlOn,
+                altActive = isAltOn,
+                shiftActive = isShiftOn,
+                fromSoftwareKey = true
+            )
+            return
+        }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
