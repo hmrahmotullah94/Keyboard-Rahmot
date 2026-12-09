@@ -720,7 +720,7 @@ class BijoyKeyboardService : InputMethodService() {
             showKeyboardSwitcher()
         })
 
-        val symBtnLabel = if (isSymbolMode) "কখগ" else "?123"
+        val symBtnLabel = if (isSymbolMode) "কঅA" else "?123"
         row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode) {
             isSymbolMode = !isSymbolMode
             isShiftOn = false
@@ -787,7 +787,7 @@ class BijoyKeyboardService : InputMethodService() {
         val headlineTv = TextView(this).apply {
             text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉"
             maxLines = 1
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#111827"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.1f).apply {
@@ -807,8 +807,8 @@ class BijoyKeyboardService : InputMethodService() {
             bgColor = Color.WHITE,
             pressedBgColor = Color.parseColor("#ECFDF5"),
             txtColor = fbGreen,
-            textSp = 15f,
-            radiusDp = 999,
+            textSp = 18f,
+            radiusDp = 900,
             padH = 0,
             padV = 0,
             strokeColor = Color.parseColor("#A7F3D0"),
@@ -932,9 +932,9 @@ class BijoyKeyboardService : InputMethodService() {
             val statusTv = TextView(this).apply {
                 text = "${rowHeightDp}dp"
                 gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#111827"))
+                setTextColor(Color.parseColor("#25A244"))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f)
             }
 
