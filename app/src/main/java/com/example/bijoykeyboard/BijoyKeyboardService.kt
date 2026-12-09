@@ -3,12 +3,17 @@ package com.example.bijoykeyboard
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.URLSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -29,6 +34,8 @@ class BijoyKeyboardService : InputMethodService() {
         val text: String,
         val pinned: Boolean = false
     )
+
+    private val facebookUrl = "https://www.facebook.com/rahmotullah.ru.bd"
 
     private var isBijoyMode = true
     private var isSymbolMode = false
@@ -155,12 +162,10 @@ class BijoyKeyboardService : InputMethodService() {
     private val bnShiftRow2 = listOf("র্", "ূ", "ী", "অ", "।", "ভ", "খ", "থ", "ধ")
     private val bnShiftRow3 = listOf("্য", "ৗ", "ৈ", "ল", "ণ", "ষ", "শ")
 
-    // সাংকেতিক চিহ্ন (Normal)
     private val symRow1 = listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
     private val symRow2 = listOf("-", "_", "=", "+", "[", "]", "{", "}", ";", ":")
     private val symRow3 = listOf("'", "\"", "/", "?", "<", ">", "~")
 
-    // সাংকেতিক চিহ্ন (Shift চাপলে অতিরিক্ত সংকেত)
     private val symShiftRow1 = listOf("§", "±", "×", "÷", "≠", "≈", "≤", "≥", "←", "→")
     private val symShiftRow2 = listOf("↑", "↓", "•", "°", "™", "©", "®", "€", "£", "¥")
     private val symShiftRow3 = listOf("★", "☆", "✓", "✗", "¶", "†", "‡")
@@ -176,7 +181,6 @@ class BijoyKeyboardService : InputMethodService() {
         loadSavedPrefs()
         syncSystemClipboard()
 
-        // ফ্লোটিং ডিসপ্লে কন্টেইনার (হ্যাং-মুক্ত স্থির লেআউট)
         val rootFrame = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -197,10 +201,10 @@ class BijoyKeyboardService : InputMethodService() {
             elevation = dp(6).toFloat()
             val lp = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                dp(118)
+                dp(134)
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                setMargins(dp(12), dp(8), dp(12), dp(8))
+                setMargins(dp(10), dp(6), dp(10), dp(6))
             }
             layoutParams = lp
         }
@@ -346,6 +350,17 @@ class BijoyKeyboardService : InputMethodService() {
         }
     }
 
+    private fun openFacebookProfile() {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, facebookUrl, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun renderKeyboard() {
         val h = dp(rowHeightDp)
         listOf(rowNumbers, row1, row2, row3, row4).forEach { row ->
@@ -358,7 +373,6 @@ class BijoyKeyboardService : InputMethodService() {
             row.removeAllViews()
         }
 
-        // ১ম সারি: সংখ্যা
         val numbers = if (isBijoyMode) bnNumbers else enNumbers
         numbers.forEach { key ->
             rowNumbers.addView(createKeyButton(key, 1f, isSpecial = false) {
@@ -391,7 +405,6 @@ class BijoyKeyboardService : InputMethodService() {
                 })
             }
 
-            // সাংকেতিক মোডে শিফট বাটনে অতিরিক্ত সংকেত সক্রিয় হয়
             row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn) {
                 isShiftOn = !isShiftOn
                 renderKeyboard()
@@ -403,7 +416,6 @@ class BijoyKeyboardService : InputMethodService() {
             }
             row3.addView(createRepeatingBackspaceButton("⌫", 1.25f))
         } else {
-            // ২য় সারি: Q-P
             val keys1 = when {
                 !isBijoyMode -> if (isShiftOn) enRow1.map { it.uppercase() } else enRow1
                 isShiftOn -> bnShiftRow1
@@ -416,7 +428,6 @@ class BijoyKeyboardService : InputMethodService() {
                 })
             }
 
-            // ৩য় সারি: বাম পাশে ⚙ (ফ্লোটিং সেটিংস), মাঝখানে A-L, ডান পাশে খণ্ড ত ('ৎ')
             row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen) {
                 toggleFloatingSettings()
             })
@@ -441,7 +452,6 @@ class BijoyKeyboardService : InputMethodService() {
                 })
             }
 
-            // ৪র্থ সারি: বাম পাশে ⇧ (Shift), মাঝখানে Z-M (C=Copy, V লং-প্রেস=Paste, X লং-প্রেস=Cut), ডান পাশে ⌫
             row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn) {
                 isShiftOn = !isShiftOn
                 renderKeyboard()
@@ -505,7 +515,6 @@ class BijoyKeyboardService : InputMethodService() {
             row3.addView(createRepeatingBackspaceButton("⌫", 1.25f))
         }
 
-        // ৫ম সারি: Ctrl -> নতুন কিবোর্ড চেঞ্জ (⌨) -> সাংকেতিক বাটন (?123) -> স্পেসবার -> কমা (,) -> । -> ↵
         row4.addView(createKeyButton("Ctrl", 1.05f, isSpecial = true, isActive = isCtrlOn) {
             isCtrlOn = !isCtrlOn
             renderKeyboard()
@@ -525,7 +534,6 @@ class BijoyKeyboardService : InputMethodService() {
         val spaceLabel = if (isBijoyMode) "বিজয় বাংলা ⇄" else "English ⇄"
         row4.addView(createSwipeSpaceButton(spaceLabel, 3.65f))
 
-        // স্পেসবারের ডান পাশে কমা বাটন
         row4.addView(createKeyButton(",", 0.9f, isSpecial = true) {
             resetBijoyComposer()
             commitText(",")
@@ -567,14 +575,73 @@ class BijoyKeyboardService : InputMethodService() {
         card.visibility = View.VISIBLE
         card.removeAllViews()
 
-        // টপ বার: ক্লিপবোর্ড | সাইজ | বন্ধ (✕)
-        val topBar = LinearLayout(this).apply {
+        // হেডলাইন রো: DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉 + Facebook লিংক বাটন + বন্ধ (✕)
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(24)
+            ).apply {
+                bottomMargin = dp(3)
+            }
+        }
+
+        val headlineText = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉 "
+        val headlineTv = TextView(this).apply {
+            text = headlineText
+            maxLines = 1
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#111827"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.3f)
+        }
+
+        val fbLinkSpannable = SpannableString("Facebook").apply {
+            setSpan(URLSpan(facebookUrl), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        val fbLogoBtn = Button(this).apply {
+            text = fbLinkSpannable
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(4), 0, dp(4), 0)
+            setBackgroundColor(Color.parseColor("#1877F2"))
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.85f).apply {
+                rightMargin = dp(3)
+            }
+            setOnClickListener { openFacebookProfile() }
+        }
+
+        val closeBtn = Button(this).apply {
+            text = "✕"
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, 0)
+            setBackgroundColor(Color.parseColor("#DC2626"))
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.45f)
+            setOnClickListener {
+                isSettingsOpen = false
+                card.visibility = View.GONE
+            }
+        }
+
+        headerRow.addView(headlineTv)
+        headerRow.addView(fbLogoBtn)
+        headerRow.addView(closeBtn)
+        card.addView(headerRow)
+
+        // ট্যাব বার: ক্লিপবোর্ড | সাইজ
+        val tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(26)
+                dp(25)
             ).apply {
-                bottomMargin = dp(4)
+                bottomMargin = dp(3)
             }
         }
 
@@ -586,7 +653,7 @@ class BijoyKeyboardService : InputMethodService() {
             setPadding(0, 0, 0, 0)
             setBackgroundColor(if (activeSettingsTab == "clipboard") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
             setTextColor(if (activeSettingsTab == "clipboard") Color.WHITE else Color.parseColor("#111827"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.4f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                 rightMargin = dp(3)
             }
             setOnClickListener {
@@ -604,8 +671,8 @@ class BijoyKeyboardService : InputMethodService() {
             setPadding(0, 0, 0, 0)
             setBackgroundColor(if (activeSettingsTab == "size") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
             setTextColor(if (activeSettingsTab == "size") Color.WHITE else Color.parseColor("#111827"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.2f).apply {
-                rightMargin = dp(3)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                leftMargin = dp(3)
             }
             setOnClickListener {
                 activeSettingsTab = "size"
@@ -613,39 +680,22 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        val closeBtn = Button(this).apply {
-            text = "✕"
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, 0)
-            setBackgroundColor(Color.parseColor("#DC2626"))
-            setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.55f)
-            setOnClickListener {
-                isSettingsOpen = false
-                card.visibility = View.GONE
-            }
-        }
-
-        topBar.addView(clipBtn)
-        topBar.addView(sizeBtn)
-        topBar.addView(closeBtn)
-        card.addView(topBar)
+        tabRow.addView(clipBtn)
+        tabRow.addView(sizeBtn)
+        card.addView(tabRow)
 
         if (activeSettingsTab == "size") {
-            // অ্যারো চিহ্ন দিয়ে কিবোর্ড সাইজ কমা-বাড়া
             val arrowRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(44)
+                    dp(42)
                 )
             }
 
             val downArrowBtn = Button(this).apply {
-                text = "▼ ছোট করুন"
+                text = "▼ ছোট"
                 isAllCaps = false
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
@@ -666,16 +716,16 @@ class BijoyKeyboardService : InputMethodService() {
             }
 
             val statusTv = TextView(this).apply {
-                text = "উচ্চতা: ${rowHeightDp}dp"
+                text = "${rowHeightDp}dp"
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.parseColor("#111827"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.8f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f)
             }
 
             val upArrowBtn = Button(this).apply {
-                text = "▲ বড় করুন"
+                text = "▲ বড়"
                 isAllCaps = false
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
@@ -700,7 +750,6 @@ class BijoyKeyboardService : InputMethodService() {
             arrowRow.addView(upArrowBtn)
             card.addView(arrowRow)
         } else {
-            // ক্লিপবোর্ড: পূর্বের সেভ থাকা লেখা, পিন ও ডিলিট অপশন (সর্বোচ্চ ৩টি দৃশ্যমান রো, হ্যাং-মুক্ত)
             if (clipboardItems.isEmpty()) {
                 val emptyTv = TextView(this).apply {
                     text = "ক্লিপবোর্ড খালি। C চেপে কপি বা V ধরে রাখলে পেস্ট হবে।"
@@ -710,7 +759,7 @@ class BijoyKeyboardService : InputMethodService() {
                 }
                 card.addView(emptyTv)
             } else {
-                clipboardItems.take(3).forEachIndexed { idx, entry ->
+                clipboardItems.take(2).forEach { entry ->
                     val rowBox = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         layoutParams = LinearLayout.LayoutParams(
