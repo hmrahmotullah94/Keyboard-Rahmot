@@ -29,7 +29,8 @@ jobs:
 
       - name: Generate clean Gradle Wrapper
         run: |
-          gradle wrapper --gradle-version 8.7 --overwrite
+          rm -rf gradlew gradlew.bat gradle/wrapper
+          gradle wrapper --gradle-version 8.7
           chmod +x gradlew
 
       - name: Build Debug APK
