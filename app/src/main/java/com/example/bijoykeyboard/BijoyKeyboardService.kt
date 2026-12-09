@@ -639,7 +639,9 @@ class BijoyKeyboardService : InputMethodService() {
 
     private fun renderKeyboard() {
         val h = dp(rowHeightDp)
-        listOf(rowNumbers, row1, row2, row3, row4).forEach { row ->
+        val numberRowHeight = ((h * 2) / 3).coerceAtLeast(dp(24))
+
+        listOf(row1, row2, row3, row4).forEach { row ->
             row.layoutParams?.let { lp ->
                 if (lp.height != h) {
                     lp.height = h
@@ -648,6 +650,14 @@ class BijoyKeyboardService : InputMethodService() {
             }
             row.removeAllViews()
         }
+
+        rowNumbers.layoutParams?.let { lp ->
+            if (lp.height != numberRowHeight) {
+                lp.height = numberRowHeight
+                rowNumbers.layoutParams = lp
+            }
+        }
+        rowNumbers.removeAllViews()
 
         val numbers = if (isBijoyMode) bnNumbers else enNumbers
         numbers.forEach { key ->
@@ -742,14 +752,25 @@ class BijoyKeyboardService : InputMethodService() {
                 val lower = key.lowercase()
                 when (lower) {
                     "c" -> {
-                        row3.addView(createKeyButton(key, 1f, isSpecial = false) {
-                            if (isCtrlOn || isAltOn) {
+                        // সাধারণ ট্যাপে 'C' উঠবে, কয়েক সেকেন্ড ধরে রাখলে (800ms) কপি হবে
+                        row3.addView(createLongPressKeyButton(
+                            label = key,
+                            weight = 1f,
+                            isSpecial = false,
+                            longPressDurationMs = 800L,
+                            onShortTap = {
                                 handleOnScreenKey(key)
-                            } else {
-                                performCopy()
                                 autoDisableShift()
+                            },
+                            onLongPress = {
+                                if (!isCtrlOn && !isAltOn) {
+                                    performCopy()
+                                    autoDisableShift()
+                                } else {
+                                    handleOnScreenKey(key)
+                                }
                             }
-                        })
+                        ))
                     }
                     "v" -> {
                         row3.addView(createLongPressKeyButton(
@@ -982,7 +1003,7 @@ class BijoyKeyboardService : InputMethodService() {
 
         // সেটিংস ডায়ালগ বক্সে কিবোর্ড সিলেক্ট বাটন
         val switchKbBtn = createRoundedButton(
-            label = "⌨ সিলেক্ট",
+            label = "⌨ চেন্জ",
             bgColor = Color.parseColor("#2563EB"),
             pressedBgColor = Color.parseColor("#3B82F6"),
             txtColor = Color.WHITE,
@@ -1124,7 +1145,7 @@ class BijoyKeyboardService : InputMethodService() {
         } else {
             if (clipboardItems.isEmpty()) {
                 val emptyTv = TextView(this).apply {
-                    text = "ক্লিপবোর্ড খালি। C চেপে কপি বা V ধরে রাখলে পেস্ট হবে।"
+                    text = "ক্লিপবোর্ড খালি। C ধরে রাখলে কপি বা V ধরে রাখলে পেস্ট হবে।"
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                     setTextColor(Color.parseColor("#374151"))
                     setPadding(dp(2), dp(6), dp(2), dp(4))
