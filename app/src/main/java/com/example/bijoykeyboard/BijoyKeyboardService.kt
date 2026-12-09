@@ -192,7 +192,10 @@ class BijoyKeyboardService : InputMethodService() {
         private val glowOffsetPx: Float,
         private val glowBlurRadiusPx: Float,
         private val strokeColor: Int? = null,
-        private val strokeWidthPx: Float = 0f
+        private val strokeWidthPx: Float = 0f,
+        private val topRightHintText: String? = null,
+        private val topRightHintColor: Int = Color.parseColor("#886B7280"),
+        private val topRightHintSizePx: Float = 24f
     ) : Drawable() {
 
         private var isPressedState = false
@@ -207,6 +210,12 @@ class BijoyKeyboardService : InputMethodService() {
             style = Paint.Style.FILL
             color = Color.parseColor("#6660A5FA")
             maskFilter = BlurMaskFilter(glowBlurRadiusPx, BlurMaskFilter.Blur.NORMAL)
+        }
+        private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = topRightHintColor
+            textSize = topRightHintSizePx
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.RIGHT
         }
 
         fun setPressed(pressed: Boolean) {
@@ -237,6 +246,13 @@ class BijoyKeyboardService : InputMethodService() {
                 borderPaint.strokeWidth = strokeWidthPx
                 canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, borderPaint)
             }
+
+            if (!topRightHintText.isNullOrEmpty()) {
+                val fm = hintPaint.fontMetrics
+                val xPos = rect.right - (cornerRadiusPx + 4f)
+                val yPos = rect.top + 3f - fm.ascent
+                canvas.drawText(topRightHintText, xPos, yPos, hintPaint)
+            }
         }
 
         override fun setAlpha(alpha: Int) {
@@ -258,6 +274,8 @@ class BijoyKeyboardService : InputMethodService() {
     private var isBijoyMode = true
     private var isSymbolMode = false
     private var isShiftOn = false
+    private var isShiftLocked = false
+    private var lastShiftTapTimeMs = 0L
     private var isCtrlOn = false
     private var isAltOn = false
 
@@ -324,7 +342,7 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_SPACE to (' ' to " ")
     )
 
-    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং
+    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং (সংখ্যায় শিফট চাপলে সাধারণ সংখ্যাই উঠবে)
     private val physicalShiftMap: Map<Int, Pair<Char, String>> = mapOf(
         KeyEvent.KEYCODE_Q to ('Q' to "ং"),
         KeyEvent.KEYCODE_W to ('W' to "য়"),
@@ -356,17 +374,16 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_N to ('N' to "ষ"),
         KeyEvent.KEYCODE_M to ('M' to "শ"),
 
-        // বিজয় কিবোর্ড শিফট + সংখ্যা সারি
-        KeyEvent.KEYCODE_1 to ('!' to "!"),
-        KeyEvent.KEYCODE_2 to ('@' to "@"),
-        KeyEvent.KEYCODE_3 to ('#' to "#"),
-        KeyEvent.KEYCODE_4 to ('$' to "$"),
-        KeyEvent.KEYCODE_5 to ('%' to "%"),
-        KeyEvent.KEYCODE_6 to ('^' to "^"),
-        KeyEvent.KEYCODE_7 to ('&' to "ঁ"),
-        KeyEvent.KEYCODE_8 to ('*' to "*"),
-        KeyEvent.KEYCODE_9 to ('(' to "("),
-        KeyEvent.KEYCODE_0 to (')' to ")")
+        KeyEvent.KEYCODE_1 to ('1' to "১"),
+        KeyEvent.KEYCODE_2 to ('2' to "২"),
+        KeyEvent.KEYCODE_3 to ('3' to "৩"),
+        KeyEvent.KEYCODE_4 to ('4' to "৪"),
+        KeyEvent.KEYCODE_5 to ('5' to "৫"),
+        KeyEvent.KEYCODE_6 to ('6' to "৬"),
+        KeyEvent.KEYCODE_7 to ('7' to "৭"),
+        KeyEvent.KEYCODE_8 to ('8' to "৮"),
+        KeyEvent.KEYCODE_9 to ('9' to "৯"),
+        KeyEvent.KEYCODE_0 to ('0' to "০")
     )
 
     private var keyboardContainerView: View? = null
@@ -383,9 +400,9 @@ class BijoyKeyboardService : InputMethodService() {
     private val enNumbers = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
     private val bnNumbers = listOf("১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০")
 
-    // বিজয় কিবোর্ডে শিফট চেপে উপরের সংখ্যা সারি
-    private val bnShiftNumbers = listOf("!", "@", "#", "$", "%", "^", "ঁ", "*", "(", ")")
-    private val enShiftNumbers = listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
+    // সংখ্যার ডান কোণায় হালকা হয়ে দেখা যাবে এমন চিহ্ন ও চন্দ্রবিন্দু (লং-প্রেসে আসবে)
+    private val bnNumberHoldSymbols = listOf("!", "@", "#", "$", "%", "^", "ঁ", "*", "(", ")")
+    private val enNumberHoldSymbols = listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
 
     private val enRow1 = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
     private val enRow2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
@@ -472,6 +489,29 @@ class BijoyKeyboardService : InputMethodService() {
         return rootFrame
     }
 
+    private fun handleShiftTap() {
+        val now = SystemClock.uptimeMillis()
+        if (isShiftOn || isShiftLocked) {
+            // শিফট বা শিফট লক চালু থাকলে একবার ট্যাপ করলে লোয়ার কেস / শিফট অফ হবে
+            isShiftOn = false
+            isShiftLocked = false
+            lastShiftTapTimeMs = 0L
+        } else {
+            if (lastShiftTapTimeMs > 0L && (now - lastShiftTapTimeMs) <= 350L) {
+                // অল্প সময়ের মধ্যে দুইবার ট্যাপ করলে শিফট লক (সবসময় আপার কেস/শিফট অন)
+                isShiftLocked = true
+                isShiftOn = true
+                lastShiftTapTimeMs = 0L
+                Toast.makeText(this, "Shift Lock চালু", Toast.LENGTH_SHORT).show()
+            } else {
+                isShiftOn = true
+                isShiftLocked = false
+                lastShiftTapTimeMs = now
+            }
+        }
+        renderKeyboard()
+    }
+
     private fun buildHoverCardDrawable(): GradientDrawable {
         return GradientDrawable().apply {
             setColor(currentTheme.previewBg)
@@ -530,7 +570,10 @@ class BijoyKeyboardService : InputMethodService() {
         pressedBgColor: Int,
         radiusDp: Int,
         strokeColor: Int? = null,
-        strokeWidthDp: Int = 0
+        strokeWidthDp: Int = 0,
+        topRightHintText: String? = null,
+        topRightHintColor: Int = Color.parseColor("#886B7280"),
+        topRightHintSizePx: Float = 24f
     ): KeyPressDrawable {
         return KeyPressDrawable(
             normalBgColor = normalBgColor,
@@ -539,7 +582,10 @@ class BijoyKeyboardService : InputMethodService() {
             glowOffsetPx = dp(4).toFloat(),
             glowBlurRadiusPx = dp(7).toFloat(),
             strokeColor = strokeColor,
-            strokeWidthPx = dp(strokeWidthDp).toFloat()
+            strokeWidthPx = dp(strokeWidthDp).toFloat(),
+            topRightHintText = topRightHintText,
+            topRightHintColor = topRightHintColor,
+            topRightHintSizePx = topRightHintSizePx
         )
     }
 
@@ -551,6 +597,9 @@ class BijoyKeyboardService : InputMethodService() {
         strokeColor: Int? = null,
         strokeWidthDp: Int = 0,
         hoverLabel: String? = null,
+        topRightHintText: String? = null,
+        topRightHintColor: Int = Color.parseColor("#886B7280"),
+        topRightHintSizePx: Float = 24f,
         extraTouchListener: ((View, MotionEvent) -> Boolean)? = null
     ) {
         val drawable = createKeyStateDrawable(
@@ -558,7 +607,10 @@ class BijoyKeyboardService : InputMethodService() {
             pressedBgColor = pressedBgColor,
             radiusDp = radiusDp,
             strokeColor = strokeColor,
-            strokeWidthDp = strokeWidthDp
+            strokeWidthDp = strokeWidthDp,
+            topRightHintText = topRightHintText,
+            topRightHintColor = topRightHintColor,
+            topRightHintSizePx = topRightHintSizePx
         )
         view.background = drawable
 
@@ -705,10 +757,11 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun clearModifiersAndRender() {
-        val hadModifier = isCtrlOn || isAltOn || isShiftOn
+        val hadModifier = isCtrlOn || isAltOn || isShiftOn || isShiftLocked
         isCtrlOn = false
         isAltOn = false
         isShiftOn = false
+        isShiftLocked = false
         if (hadModifier) {
             renderKeyboard()
         }
@@ -789,7 +842,7 @@ class BijoyKeyboardService : InputMethodService() {
 
         val ctrlActive = event.isCtrlPressed || isCtrlOn
         val altActive = event.isAltPressed || isAltOn
-        val shiftActive = event.isShiftPressed || isShiftOn
+        val shiftActive = event.isShiftPressed || isShiftOn || isShiftLocked
 
         if (ctrlActive || altActive) {
             if (handleModifierCombo(
@@ -831,7 +884,7 @@ class BijoyKeyboardService : InputMethodService() {
 
         if (entry != null) {
             val handled = processBijoyKey(entry.first, entry.second)
-            if (isShiftOn) {
+            if (isShiftOn && !isShiftLocked) {
                 isShiftOn = false
                 renderKeyboard()
             }
@@ -905,23 +958,28 @@ class BijoyKeyboardService : InputMethodService() {
         }
         rowNumbers.removeAllViews()
 
-        val numbers = when {
-            isBijoyMode && isShiftOn -> bnShiftNumbers
-            isBijoyMode -> bnNumbers
-            isShiftOn -> enShiftNumbers
-            else -> enNumbers
-        }
-        numbers.forEach { key ->
-            rowNumbers.addView(createKeyButton(key, 1f, isSpecial = false, isNumberRow = true, showHover = true) {
-                handleOnScreenKey(key)
-                autoDisableShift()
-            })
+        val numbers = if (isBijoyMode) bnNumbers else enNumbers
+        val holdSymbols = if (isBijoyMode) bnNumberHoldSymbols else enNumberHoldSymbols
+
+        numbers.forEachIndexed { idx, numKey ->
+            val holdSym = holdSymbols.getOrElse(idx) { "" }
+            rowNumbers.addView(
+                createNumberHoldKeyButton(
+                    numberLabel = numKey,
+                    holdSymbolLabel = holdSym,
+                    weight = 1f,
+                    holdDurationMs = 350L
+                )
+            )
         }
 
+        val shiftActiveVisual = isShiftOn || isShiftLocked
+        val shiftLabel = if (isShiftLocked) "⇪" else "⇧"
+
         if (isSymbolMode) {
-            val sRow1 = if (isShiftOn) symShiftRow1 else symRow1
-            val sRow2 = if (isShiftOn) symShiftRow2 else symRow2
-            val sRow3 = if (isShiftOn) symShiftRow3 else symRow3
+            val sRow1 = if (shiftActiveVisual) symShiftRow1 else symRow1
+            val sRow2 = if (shiftActiveVisual) symShiftRow2 else symRow2
+            val sRow3 = if (shiftActiveVisual) symShiftRow3 else symRow3
 
             sRow1.forEach { key ->
                 row1.addView(createKeyButton(key, 1f, isSpecial = false, showHover = true) {
@@ -943,9 +1001,8 @@ class BijoyKeyboardService : InputMethodService() {
                 })
             }
 
-            row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn, showHover = false) {
-                isShiftOn = !isShiftOn
-                renderKeyboard()
+            row3.addView(createKeyButton(shiftLabel, 1.2f, isSpecial = true, isActive = shiftActiveVisual, showHover = false) {
+                handleShiftTap()
             })
             sRow3.forEach { key ->
                 row3.addView(createKeyButton(key, 1f, isSpecial = false, showHover = true) {
@@ -955,8 +1012,8 @@ class BijoyKeyboardService : InputMethodService() {
             row3.addView(createRepeatingBackspaceButton("⌫", 1.25f))
         } else {
             val keys1 = when {
-                !isBijoyMode -> if (isShiftOn) enRow1.map { it.uppercase() } else enRow1
-                isShiftOn -> bnShiftRow1
+                !isBijoyMode -> if (shiftActiveVisual) enRow1.map { it.uppercase() } else enRow1
+                shiftActiveVisual -> bnShiftRow1
                 else -> bnRow1
             }
             keys1.forEach { key ->
@@ -971,8 +1028,8 @@ class BijoyKeyboardService : InputMethodService() {
             })
 
             val keys2 = when {
-                !isBijoyMode -> if (isShiftOn) enRow2.map { it.uppercase() } else enRow2
-                isShiftOn -> bnShiftRow2
+                !isBijoyMode -> if (shiftActiveVisual) enRow2.map { it.uppercase() } else enRow2
+                shiftActiveVisual -> bnShiftRow2
                 else -> bnRow2
             }
             keys2.forEach { key ->
@@ -983,21 +1040,20 @@ class BijoyKeyboardService : InputMethodService() {
             }
 
             if (isBijoyMode) {
-                val khondoLabel = if (isShiftOn) "ঃ" else "ৎ"
+                val khondoLabel = if (shiftActiveVisual) "ঃ" else "ৎ"
                 row2.addView(createKeyButton(khondoLabel, 0.95f, isSpecial = true, showHover = true) {
                     handleOnScreenKey(khondoLabel)
                     autoDisableShift()
                 })
             }
 
-            row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn, showHover = false) {
-                isShiftOn = !isShiftOn
-                renderKeyboard()
+            row3.addView(createKeyButton(shiftLabel, 1.2f, isSpecial = true, isActive = shiftActiveVisual, showHover = false) {
+                handleShiftTap()
             })
 
             val keys3 = when {
-                !isBijoyMode -> if (isShiftOn) enRow3.map { it.uppercase() } else enRow3
-                isShiftOn -> bnShiftRow3
+                !isBijoyMode -> if (shiftActiveVisual) enRow3.map { it.uppercase() } else enRow3
+                shiftActiveVisual -> bnShiftRow3
                 else -> bnRow3
             }
             keys3.forEach { key ->
@@ -1084,6 +1140,7 @@ class BijoyKeyboardService : InputMethodService() {
         row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode, showHover = false) {
             isSymbolMode = !isSymbolMode
             isShiftOn = false
+            isShiftLocked = false
             renderKeyboard()
         })
 
@@ -1108,6 +1165,102 @@ class BijoyKeyboardService : InputMethodService() {
         if (isSettingsOpen) {
             renderFloatingSettings()
         }
+    }
+
+    // সংখ্যার বাটন: শিফট চাপলে সংখ্যা উঠবে, অল্প সময় ধরে রাখলে ডান কোণার চিহ্ন/চন্দ্রবিন্দু আসবে
+    private fun createNumberHoldKeyButton(
+        numberLabel: String,
+        holdSymbolLabel: String,
+        weight: Float,
+        holdDurationMs: Long = 350L
+    ): Button {
+        val btn = Button(this).apply {
+            text = numberLabel
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, (keyTextSp - 1f).coerceAtLeast(12f))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+            setTextColor(currentTheme.keyText)
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                weight
+            ).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+        }
+
+        val hintColor = Color.argb(
+            135,
+            Color.red(currentTheme.keyText),
+            Color.green(currentTheme.keyText),
+            Color.blue(currentTheme.keyText)
+        )
+        val hintSizePx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            9.5f,
+            resources.displayMetrics
+        )
+
+        val handler = Handler(Looper.getMainLooper())
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        var holdTriggered = false
+        var startX = 0f
+        var startY = 0f
+
+        val holdRunnable = Runnable {
+            if (holdSymbolLabel.isNotEmpty()) {
+                holdTriggered = true
+                hideFloatingKeyShadow()
+                commitText(holdSymbolLabel)
+            }
+        }
+
+        attachPressBlurFeedback(
+            view = btn,
+            normalBgColor = currentTheme.numberKeyNormal,
+            pressedBgColor = currentTheme.numberKeyPressed,
+            radiusDp = 4,
+            hoverLabel = numberLabel,
+            topRightHintText = holdSymbolLabel,
+            topRightHintColor = hintColor,
+            topRightHintSizePx = hintSizePx,
+            extraTouchListener = { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        holdTriggered = false
+                        startX = event.x
+                        startY = event.y
+                        v.isPressed = true
+                        handler.postDelayed(holdRunnable, holdDurationMs)
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (abs(event.x - startX) > touchSlop || abs(event.y - startY) > touchSlop) {
+                            handler.removeCallbacks(holdRunnable)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        handler.removeCallbacks(holdRunnable)
+                        v.isPressed = false
+                        if (!holdTriggered) {
+                            handleOnScreenKey(numberLabel)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        handler.removeCallbacks(holdRunnable)
+                        v.isPressed = false
+                        true
+                    }
+                    else -> false
+                }
+            }
+        )
+
+        return btn
     }
 
     private fun toggleFloatingSettings() {
@@ -1619,7 +1772,7 @@ class BijoyKeyboardService : InputMethodService() {
                                 keyCode = KeyEvent.KEYCODE_SPACE,
                                 ctrlActive = isCtrlOn,
                                 altActive = isAltOn,
-                                shiftActive = isShiftOn,
+                                shiftActive = isShiftOn || isShiftLocked,
                                 fromSoftwareKey = true
                             )
                         } else {
@@ -1672,7 +1825,7 @@ class BijoyKeyboardService : InputMethodService() {
                             keyCode = KeyEvent.KEYCODE_DEL,
                             ctrlActive = isCtrlOn,
                             altActive = isAltOn,
-                            shiftActive = isShiftOn,
+                            shiftActive = isShiftOn || isShiftLocked,
                             fromSoftwareKey = true
                         )
                         return@setOnTouchListener true
@@ -1838,7 +1991,7 @@ class BijoyKeyboardService : InputMethodService() {
                         keyCode = mappedKeyCode,
                         ctrlActive = isCtrlOn,
                         altActive = isAltOn,
-                        shiftActive = isShiftOn,
+                        shiftActive = isShiftOn || isShiftLocked,
                         fromSoftwareKey = true
                     )
                 ) {
@@ -2139,7 +2292,7 @@ class BijoyKeyboardService : InputMethodService() {
                 keyCode = KeyEvent.KEYCODE_ENTER,
                 ctrlActive = isCtrlOn,
                 altActive = isAltOn,
-                shiftActive = isShiftOn,
+                shiftActive = isShiftOn || isShiftLocked,
                 fromSoftwareKey = true
             )
             return
@@ -2149,7 +2302,7 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun autoDisableShift() {
-        if (isShiftOn) {
+        if (isShiftOn && !isShiftLocked) {
             isShiftOn = false
             renderKeyboard()
         }
