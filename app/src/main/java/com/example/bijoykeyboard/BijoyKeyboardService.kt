@@ -15,7 +15,9 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -23,21 +25,25 @@ import kotlin.math.abs
 
 class BijoyKeyboardService : InputMethodService() {
 
-    private enum class KeyboardSize(val label: String, val rowHeightDp: Int, val textSp: Float) {
-        SMALL("ছোট", 38, 14f),
-        MEDIUM("মাঝারি", 46, 16f),
-        LARGE("বড়", 54, 18f)
-    }
+    private data class ClipEntry(
+        val text: String,
+        val pinned: Boolean = false
+    )
 
     private var isBijoyMode = true
     private var isSymbolMode = false
     private var isShiftOn = false
     private var isCtrlOn = false
-    private var currentSize = KeyboardSize.MEDIUM
+
+    private var rowHeightDp = 46
+    private var keyTextSp = 16f
+    private val minRowHeightDp = 34
+    private val maxRowHeightDp = 64
+
     private var isSettingsOpen = false
     private var activeSettingsTab = "clipboard" // "clipboard" or "size"
 
-    private val clipboardHistory = mutableListOf<String>()
+    private val clipboardItems = mutableListOf<ClipEntry>()
 
     // বিজয় কম্পোজার স্টেট
     private var gPressed = false
@@ -132,7 +138,7 @@ class BijoyKeyboardService : InputMethodService() {
     private lateinit var row2: LinearLayout
     private lateinit var row3: LinearLayout
     private lateinit var row4: LinearLayout
-    private var settingsPanel: LinearLayout? = null
+    private var floatingSettingsCard: LinearLayout? = null
 
     private val enNumbers = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
     private val bnNumbers = listOf("১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০")
@@ -149,38 +155,95 @@ class BijoyKeyboardService : InputMethodService() {
     private val bnShiftRow2 = listOf("র্", "ূ", "ী", "অ", "।", "ভ", "খ", "থ", "ধ")
     private val bnShiftRow3 = listOf("্য", "ৗ", "ৈ", "ল", "ণ", "ষ", "শ")
 
+    // সাংকেতিক চিহ্ন (Normal)
     private val symRow1 = listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
     private val symRow2 = listOf("-", "_", "=", "+", "[", "]", "{", "}", ";", ":")
     private val symRow3 = listOf("'", "\"", "/", "?", "<", ">", "~")
 
-    override fun onCreateInputView(): View {
-        val rootView = layoutInflater.inflate(R.layout.keyboard_view, null)
-        rowNumbers = rootView.findViewById(R.id.rowNumbers)
-        row1 = rootView.findViewById(R.id.row1)
-        row2 = rootView.findViewById(R.id.row2)
-        row3 = rootView.findViewById(R.id.row3)
-        row4 = rootView.findViewById(R.id.row4)
+    // সাংকেতিক চিহ্ন (Shift চাপলে অতিরিক্ত সংকেত)
+    private val symShiftRow1 = listOf("§", "±", "×", "÷", "≠", "≈", "≤", "≥", "←", "→")
+    private val symShiftRow2 = listOf("↑", "↓", "•", "°", "™", "©", "®", "€", "£", "¥")
+    private val symShiftRow3 = listOf("★", "☆", "✓", "✗", "¶", "†", "‡")
 
-        settingsPanel = LinearLayout(this).apply {
+    override fun onCreateInputView(): View {
+        val inflated = layoutInflater.inflate(R.layout.keyboard_view, null)
+        rowNumbers = inflated.findViewById(R.id.rowNumbers)
+        row1 = inflated.findViewById(R.id.row1)
+        row2 = inflated.findViewById(R.id.row2)
+        row3 = inflated.findViewById(R.id.row3)
+        row4 = inflated.findViewById(R.id.row4)
+
+        loadSavedPrefs()
+        syncSystemClipboard()
+
+        // ফ্লোটিং ডিসপ্লে কন্টেইনার (হ্যাং-মুক্ত স্থির লেআউট)
+        val rootFrame = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        rootFrame.addView(inflated)
+
+        floatingSettingsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setBackgroundColor(Color.parseColor("#E5E7EB"))
-            setPadding(dp(6), dp(4), dp(6), dp(4))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(88)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F3F4F6"))
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.parseColor("#9CA3AF"))
+            }
+            elevation = dp(6).toFloat()
+            val lp = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(118)
             ).apply {
-                topMargin = dp(4)
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                setMargins(dp(12), dp(8), dp(12), dp(8))
+            }
+            layoutParams = lp
+        }
+
+        rootFrame.addView(floatingSettingsCard)
+        renderKeyboard()
+        return rootFrame
+    }
+
+    private fun loadSavedPrefs() {
+        val prefs = getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
+        rowHeightDp = prefs.getInt("row_height_dp", 46).coerceIn(minRowHeightDp, maxRowHeightDp)
+        keyTextSp = (13f + ((rowHeightDp - minRowHeightDp) / 6f)).coerceIn(13f, 19f)
+
+        val savedClips = prefs.getStringSet("saved_clips", emptySet()) ?: emptySet()
+        savedClips.forEach { raw ->
+            val isPinned = raw.startsWith("1|")
+            val content = if (raw.startsWith("1|") || raw.startsWith("0|")) raw.drop(2) else raw
+            if (content.isNotEmpty()) {
+                clipboardItems.add(ClipEntry(content, isPinned))
             }
         }
+        sortClipboardItems()
+    }
 
-        if (rootView is LinearLayout) {
-            rootView.addView(settingsPanel)
-        }
+    private fun savePrefs() {
+        val prefs = getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
+        val encoded = clipboardItems.take(25).map { entry ->
+            val prefix = if (entry.pinned) "1|" else "0|"
+            prefix + entry.text
+        }.toSet()
+        prefs.edit()
+            .putInt("row_height_dp", rowHeightDp)
+            .putStringSet("saved_clips", encoded)
+            .apply()
+    }
 
-        syncSystemClipboard()
-        renderKeyboard()
-        return rootView
+    private fun sortClipboardItems() {
+        val pinnedList = clipboardItems.filter { it.pinned }
+        val normalList = clipboardItems.filter { !it.pinned }
+        clipboardItems.clear()
+        clipboardItems.addAll(pinnedList)
+        clipboardItems.addAll(normalList)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -274,8 +337,17 @@ class BijoyKeyboardService : InputMethodService() {
         Toast.makeText(this, modeMsg, Toast.LENGTH_SHORT).show()
     }
 
+    private fun showKeyboardSwitcher() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        if (imm != null) {
+            imm.showInputMethodPicker()
+        } else {
+            toggleLanguageMode()
+        }
+    }
+
     private fun renderKeyboard() {
-        val h = dp(currentSize.rowHeightDp)
+        val h = dp(rowHeightDp)
         listOf(rowNumbers, row1, row2, row3, row4).forEach { row ->
             row.layoutParams?.let { lp ->
                 if (lp.height != h) {
@@ -295,17 +367,20 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         if (isSymbolMode) {
-            symRow1.forEach { key ->
+            val sRow1 = if (isShiftOn) symShiftRow1 else symRow1
+            val sRow2 = if (isShiftOn) symShiftRow2 else symRow2
+            val sRow3 = if (isShiftOn) symShiftRow3 else symRow3
+
+            sRow1.forEach { key ->
                 row1.addView(createKeyButton(key, 1f, isSpecial = false) {
                     commitText(key)
                 })
             }
 
             row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen) {
-                isSettingsOpen = !isSettingsOpen
-                renderSettingsPanel()
+                toggleFloatingSettings()
             })
-            symRow2.forEach { key ->
+            sRow2.forEach { key ->
                 row2.addView(createKeyButton(key, 1f, isSpecial = false) {
                     commitText(key)
                 })
@@ -316,11 +391,12 @@ class BijoyKeyboardService : InputMethodService() {
                 })
             }
 
+            // সাংকেতিক মোডে শিফট বাটনে অতিরিক্ত সংকেত সক্রিয় হয়
             row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn) {
                 isShiftOn = !isShiftOn
                 renderKeyboard()
             })
-            symRow3.forEach { key ->
+            sRow3.forEach { key ->
                 row3.addView(createKeyButton(key, 1f, isSpecial = false) {
                     commitText(key)
                 })
@@ -340,10 +416,9 @@ class BijoyKeyboardService : InputMethodService() {
                 })
             }
 
-            // ৩য় সারি: বাম পাশে ⚙ (সেটিংস), মাঝখানে A-L, ডান পাশে খণ্ড ত ('ৎ')
+            // ৩য় সারি: বাম পাশে ⚙ (ফ্লোটিং সেটিংস), মাঝখানে A-L, ডান পাশে খণ্ড ত ('ৎ')
             row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen) {
-                isSettingsOpen = !isSettingsOpen
-                renderSettingsPanel()
+                toggleFloatingSettings()
             })
 
             val keys2 = when {
@@ -430,37 +505,283 @@ class BijoyKeyboardService : InputMethodService() {
             row3.addView(createRepeatingBackspaceButton("⌫", 1.25f))
         }
 
-        // ৫ম সারি (নিচের সারি): বাম কোণায় Ctrl -> সাংকেতিক চিহ্নের বাটন (?123) -> সবসময় কমা (,) -> স্পেসবার (ডানে/বামে সোয়াইপ করলে ভাষা বদলায়) -> । -> ↵
-        row4.addView(createKeyButton("Ctrl", 1.15f, isSpecial = true, isActive = isCtrlOn) {
+        // ৫ম সারি: Ctrl -> নতুন কিবোর্ড চেঞ্জ (⌨) -> সাংকেতিক বাটন (?123) -> স্পেসবার -> কমা (,) -> । -> ↵
+        row4.addView(createKeyButton("Ctrl", 1.05f, isSpecial = true, isActive = isCtrlOn) {
             isCtrlOn = !isCtrlOn
             renderKeyboard()
         })
 
+        row4.addView(createKeyButton("⌨", 1.0f, isSpecial = true) {
+            showKeyboardSwitcher()
+        })
+
         val symBtnLabel = if (isSymbolMode) "কখগ" else "?123"
-        row4.addView(createKeyButton(symBtnLabel, 1.15f, isSpecial = true, isActive = isSymbolMode) {
+        row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode) {
             isSymbolMode = !isSymbolMode
+            isShiftOn = false
             renderKeyboard()
         })
 
+        val spaceLabel = if (isBijoyMode) "বিজয় বাংলা ⇄" else "English ⇄"
+        row4.addView(createSwipeSpaceButton(spaceLabel, 3.65f))
+
+        // স্পেসবারের ডান পাশে কমা বাটন
         row4.addView(createKeyButton(",", 0.9f, isSpecial = true) {
             resetBijoyComposer()
             commitText(",")
         })
-
-        val spaceLabel = if (isBijoyMode) "বিজয় বাংলা ⇄" else "English ⇄"
-        row4.addView(createSwipeSpaceButton(spaceLabel, 4.1f))
 
         val rightSymbol = if (isBijoyMode) "।" else "."
         row4.addView(createKeyButton(rightSymbol, 0.9f, isSpecial = true) {
             handleOnScreenKey(rightSymbol)
         })
 
-        row4.addView(createKeyButton("↵", 1.3f, isSpecial = true) {
+        row4.addView(createKeyButton("↵", 1.25f, isSpecial = true) {
             resetBijoyComposer()
             handleEnter()
         })
 
-        renderSettingsPanel()
+        if (isSettingsOpen) {
+            renderFloatingSettings()
+        }
+    }
+
+    private fun toggleFloatingSettings() {
+        isSettingsOpen = !isSettingsOpen
+        val card = floatingSettingsCard ?: return
+        if (isSettingsOpen) {
+            syncSystemClipboard()
+            card.visibility = View.VISIBLE
+            renderFloatingSettings()
+        } else {
+            card.visibility = View.GONE
+        }
+    }
+
+    private fun renderFloatingSettings() {
+        val card = floatingSettingsCard ?: return
+        if (!isSettingsOpen) {
+            card.visibility = View.GONE
+            return
+        }
+        card.visibility = View.VISIBLE
+        card.removeAllViews()
+
+        // টপ বার: ক্লিপবোর্ড | সাইজ | বন্ধ (✕)
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(26)
+            ).apply {
+                bottomMargin = dp(4)
+            }
+        }
+
+        val clipBtn = Button(this).apply {
+            text = "ক্লিপবোর্ড (${clipboardItems.size})"
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, 0)
+            setBackgroundColor(if (activeSettingsTab == "clipboard") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
+            setTextColor(if (activeSettingsTab == "clipboard") Color.WHITE else Color.parseColor("#111827"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.4f).apply {
+                rightMargin = dp(3)
+            }
+            setOnClickListener {
+                activeSettingsTab = "clipboard"
+                syncSystemClipboard()
+                renderFloatingSettings()
+            }
+        }
+
+        val sizeBtn = Button(this).apply {
+            text = "সাইজ (${rowHeightDp})"
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, 0)
+            setBackgroundColor(if (activeSettingsTab == "size") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
+            setTextColor(if (activeSettingsTab == "size") Color.WHITE else Color.parseColor("#111827"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.2f).apply {
+                rightMargin = dp(3)
+            }
+            setOnClickListener {
+                activeSettingsTab = "size"
+                renderFloatingSettings()
+            }
+        }
+
+        val closeBtn = Button(this).apply {
+            text = "✕"
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, 0)
+            setBackgroundColor(Color.parseColor("#DC2626"))
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.55f)
+            setOnClickListener {
+                isSettingsOpen = false
+                card.visibility = View.GONE
+            }
+        }
+
+        topBar.addView(clipBtn)
+        topBar.addView(sizeBtn)
+        topBar.addView(closeBtn)
+        card.addView(topBar)
+
+        if (activeSettingsTab == "size") {
+            // অ্যারো চিহ্ন দিয়ে কিবোর্ড সাইজ কমা-বাড়া
+            val arrowRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(44)
+                )
+            }
+
+            val downArrowBtn = Button(this).apply {
+                text = "▼ ছোট করুন"
+                isAllCaps = false
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(4), 0, dp(4), 0)
+                setBackgroundColor(Color.parseColor("#2563EB"))
+                setTextColor(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    rightMargin = dp(4)
+                }
+                setOnClickListener {
+                    if (rowHeightDp > minRowHeightDp) {
+                        rowHeightDp = (rowHeightDp - 4).coerceAtLeast(minRowHeightDp)
+                        keyTextSp = (13f + ((rowHeightDp - minRowHeightDp) / 6f)).coerceIn(13f, 19f)
+                        savePrefs()
+                        renderKeyboard()
+                    }
+                }
+            }
+
+            val statusTv = TextView(this).apply {
+                text = "উচ্চতা: ${rowHeightDp}dp"
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#111827"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.8f)
+            }
+
+            val upArrowBtn = Button(this).apply {
+                text = "▲ বড় করুন"
+                isAllCaps = false
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(4), 0, dp(4), 0)
+                setBackgroundColor(Color.parseColor("#2563EB"))
+                setTextColor(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    leftMargin = dp(4)
+                }
+                setOnClickListener {
+                    if (rowHeightDp < maxRowHeightDp) {
+                        rowHeightDp = (rowHeightDp + 4).coerceAtMost(maxRowHeightDp)
+                        keyTextSp = (13f + ((rowHeightDp - minRowHeightDp) / 6f)).coerceIn(13f, 19f)
+                        savePrefs()
+                        renderKeyboard()
+                    }
+                }
+            }
+
+            arrowRow.addView(downArrowBtn)
+            arrowRow.addView(statusTv)
+            arrowRow.addView(upArrowBtn)
+            card.addView(arrowRow)
+        } else {
+            // ক্লিপবোর্ড: পূর্বের সেভ থাকা লেখা, পিন ও ডিলিট অপশন (সর্বোচ্চ ৩টি দৃশ্যমান রো, হ্যাং-মুক্ত)
+            if (clipboardItems.isEmpty()) {
+                val emptyTv = TextView(this).apply {
+                    text = "ক্লিপবোর্ড খালি। C চেপে কপি বা V ধরে রাখলে পেস্ট হবে।"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    setTextColor(Color.parseColor("#374151"))
+                    setPadding(dp(2), dp(6), dp(2), dp(4))
+                }
+                card.addView(emptyTv)
+            } else {
+                clipboardItems.take(3).forEachIndexed { idx, entry ->
+                    val rowBox = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            dp(24)
+                        ).apply {
+                            bottomMargin = dp(2)
+                        }
+                    }
+
+                    val prefix = if (entry.pinned) "📌 " else ""
+                    val pasteItemBtn = Button(this).apply {
+                        text = prefix + entry.text.replace("\n", " ")
+                        maxLines = 1
+                        isAllCaps = false
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                        setBackgroundColor(if (entry.pinned) Color.parseColor("#FEF3C7") else Color.WHITE)
+                        setTextColor(Color.parseColor("#111827"))
+                        setPadding(dp(5), 0, dp(5), 0)
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3.2f).apply {
+                            rightMargin = dp(2)
+                        }
+                        setOnClickListener {
+                            commitText(entry.text)
+                        }
+                    }
+
+                    val pinBtn = Button(this).apply {
+                        text = if (entry.pinned) "📌" else "📍"
+                        isAllCaps = false
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                        setPadding(0, 0, 0, 0)
+                        setBackgroundColor(if (entry.pinned) Color.parseColor("#F59E0B") else Color.parseColor("#E5E7EB"))
+                        setTextColor(Color.parseColor("#111827"))
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.55f).apply {
+                            rightMargin = dp(2)
+                        }
+                        setOnClickListener {
+                            val targetIdx = clipboardItems.indexOf(entry)
+                            if (targetIdx >= 0) {
+                                clipboardItems[targetIdx] = entry.copy(pinned = !entry.pinned)
+                                sortClipboardItems()
+                                savePrefs()
+                                renderFloatingSettings()
+                            }
+                        }
+                    }
+
+                    val delBtn = Button(this).apply {
+                        text = "🗑"
+                        isAllCaps = false
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                        setPadding(0, 0, 0, 0)
+                        setBackgroundColor(Color.parseColor("#DC2626"))
+                        setTextColor(Color.WHITE)
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.55f)
+                        setOnClickListener {
+                            clipboardItems.remove(entry)
+                            savePrefs()
+                            renderFloatingSettings()
+                        }
+                    }
+
+                    rowBox.addView(pasteItemBtn)
+                    rowBox.addView(pinBtn)
+                    rowBox.addView(delBtn)
+                    card.addView(rowBox)
+                }
+            }
+        }
     }
 
     private fun createSwipeSpaceButton(label: String, weight: Float): Button {
@@ -536,153 +857,6 @@ class BijoyKeyboardService : InputMethodService() {
         return btn
     }
 
-    private fun renderSettingsPanel() {
-        val panel = settingsPanel ?: return
-        if (!isSettingsOpen) {
-            panel.visibility = View.GONE
-            return
-        }
-
-        panel.visibility = View.VISIBLE
-        panel.removeAllViews()
-
-        val tabRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(28)
-            ).apply {
-                bottomMargin = dp(4)
-            }
-        }
-
-        val clipTab = Button(this).apply {
-            text = "ক্লিপবোর্ড"
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, 0)
-            setBackgroundColor(if (activeSettingsTab == "clipboard") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
-            setTextColor(if (activeSettingsTab == "clipboard") Color.WHITE else Color.parseColor("#111827"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                rightMargin = dp(3)
-            }
-            setOnClickListener {
-                activeSettingsTab = "clipboard"
-                renderSettingsPanel()
-            }
-        }
-
-        val sizeTab = Button(this).apply {
-            text = "সাইজ"
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, 0)
-            setBackgroundColor(if (activeSettingsTab == "size") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
-            setTextColor(if (activeSettingsTab == "size") Color.WHITE else Color.parseColor("#111827"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                leftMargin = dp(3)
-            }
-            setOnClickListener {
-                activeSettingsTab = "size"
-                renderSettingsPanel()
-            }
-        }
-
-        tabRow.addView(clipTab)
-        tabRow.addView(sizeTab)
-        panel.addView(tabRow)
-
-        if (activeSettingsTab == "size") {
-            val sizeRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(34)
-                )
-            }
-            KeyboardSize.entries.forEach { sz ->
-                val active = (sz == currentSize)
-                val btn = Button(this).apply {
-                    text = if (active) "✓ ${sz.label}" else sz.label
-                    isAllCaps = false
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    typeface = Typeface.DEFAULT_BOLD
-                    setPadding(0, 0, 0, 0)
-                    setBackgroundColor(if (active) Color.parseColor("#2563EB") else Color.WHITE)
-                    setTextColor(if (active) Color.WHITE else Color.parseColor("#111827"))
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                        setMargins(dp(2), 0, dp(2), 0)
-                    }
-                    setOnClickListener {
-                        currentSize = sz
-                        renderKeyboard()
-                    }
-                }
-                sizeRow.addView(btn)
-            }
-            panel.addView(sizeRow)
-        } else {
-            val latestClip = clipboardHistory.firstOrNull()
-            val actionRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(34)
-                )
-            }
-
-            val pasteClipBtn = Button(this).apply {
-                text = if (!latestClip.isNullOrEmpty()) "পেস্ট: ${latestClip.take(18)}" else "ক্লিপবোর্ড খালি"
-                maxLines = 1
-                isAllCaps = false
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setBackgroundColor(Color.WHITE)
-                setTextColor(Color.parseColor("#111827"))
-                setPadding(dp(6), 0, dp(6), 0)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3f).apply {
-                    rightMargin = dp(3)
-                }
-                setOnClickListener {
-                    if (!latestClip.isNullOrEmpty()) {
-                        commitText(latestClip)
-                    } else {
-                        performPaste()
-                    }
-                }
-            }
-
-            val clearBtn = Button(this).apply {
-                text = "মুছুন"
-                isAllCaps = false
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setBackgroundColor(Color.parseColor("#DC2626"))
-                setTextColor(Color.WHITE)
-                setPadding(0, 0, 0, 0)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                    leftMargin = dp(3)
-                }
-                setOnClickListener {
-                    clipboardHistory.clear()
-                    renderSettingsPanel()
-                }
-            }
-
-            actionRow.addView(pasteClipBtn)
-            actionRow.addView(clearBtn)
-            panel.addView(actionRow)
-
-            val infoTv = TextView(this).apply {
-                text = "C = কপি | X ধরে রাখলে = কাট | V ধরে রাখলে = পেস্ট"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                setTextColor(Color.parseColor("#374151"))
-                setPadding(dp(2), dp(2), dp(2), 0)
-            }
-            panel.addView(infoTv)
-        }
-    }
-
     private fun performCopy() {
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)?.toString()
@@ -725,7 +899,7 @@ class BijoyKeyboardService : InputMethodService() {
         syncSystemClipboard()
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-            ?: clipboardHistory.firstOrNull()
+            ?: clipboardItems.firstOrNull()?.text
 
         if (!clipText.isNullOrEmpty()) {
             addClipboardItem(clipText)
@@ -736,17 +910,26 @@ class BijoyKeyboardService : InputMethodService() {
     private fun syncSystemClipboard() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-        if (!text.isNullOrEmpty()) {
-            addClipboardItem(text)
+        if (!text.isNullOrEmpty() && clipboardItems.none { it.text == text }) {
+            clipboardItems.add(ClipEntry(text, pinned = false))
+            sortClipboardItems()
+            savePrefs()
         }
     }
 
     private fun addClipboardItem(text: String) {
-        clipboardHistory.remove(text)
-        clipboardHistory.add(0, text)
-        if (clipboardHistory.size > 20) {
-            clipboardHistory.removeAt(clipboardHistory.lastIndex)
+        val existing = clipboardItems.find { it.text == text }
+        val wasPinned = existing?.pinned ?: false
+        clipboardItems.removeAll { it.text == text }
+        clipboardItems.add(ClipEntry(text, pinned = wasPinned))
+        if (clipboardItems.size > 25) {
+            val removableIndex = clipboardItems.indexOfLast { !it.pinned }
+            if (removableIndex >= 0) {
+                clipboardItems.removeAt(removableIndex)
+            }
         }
+        sortClipboardItems()
+        savePrefs()
     }
 
     private fun handleOnScreenKey(label: String) {
@@ -902,7 +1085,7 @@ class BijoyKeyboardService : InputMethodService() {
         return Button(this).apply {
             text = label
             isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, currentSize.textSp)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, keyTextSp)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
