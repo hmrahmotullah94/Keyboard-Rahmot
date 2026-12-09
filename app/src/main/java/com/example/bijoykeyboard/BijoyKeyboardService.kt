@@ -691,7 +691,7 @@ class BijoyKeyboardService : InputMethodService() {
             renderKeyboard()
         })
 
-        val symBtnLabel = if (isSymbolMode) "কখগ" else "?123"
+        val symBtnLabel = if (isSymbolMode) "কAঅ" else "?123"
         row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode) {
             isSymbolMode = !isSymbolMode
             isShiftOn = false
