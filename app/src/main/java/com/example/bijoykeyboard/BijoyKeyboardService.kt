@@ -195,13 +195,13 @@ class BijoyKeyboardService : InputMethodService() {
             setPadding(dp(8), dp(6), dp(8), dp(6))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#F3F4F6"))
-                cornerRadius = dp(8).toFloat()
+                cornerRadius = dp(12).toFloat()
                 setStroke(dp(1), Color.parseColor("#9CA3AF"))
             }
             elevation = dp(6).toFloat()
             val lp = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                dp(134)
+                dp(136)
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 setMargins(dp(10), dp(6), dp(10), dp(6))
@@ -212,6 +212,30 @@ class BijoyKeyboardService : InputMethodService() {
         rootFrame.addView(floatingSettingsCard)
         renderKeyboard()
         return rootFrame
+    }
+
+    private fun createRoundedButton(
+        label: CharSequence,
+        bgColor: Int,
+        txtColor: Int,
+        textSp: Float,
+        radiusDp: Int = 8,
+        padH: Int = 4,
+        padV: Int = 0
+    ): Button {
+        return Button(this).apply {
+            text = label
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(padH), dp(padV), dp(padH), dp(padV))
+            setTextColor(txtColor)
+            background = GradientDrawable().apply {
+                setColor(bgColor)
+                cornerRadius = dp(radiusDp).toFloat()
+            }
+        }
     }
 
     private fun loadSavedPrefs() {
@@ -524,7 +548,7 @@ class BijoyKeyboardService : InputMethodService() {
             showKeyboardSwitcher()
         })
 
-        val symBtnLabel = if (isSymbolMode) "কখগ" else "?123"
+        val symBtnLabel = if (isSymbolMode) "কখAb" else "?123"
         row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode) {
             isSymbolMode = !isSymbolMode
             isShiftOn = false
@@ -575,53 +599,55 @@ class BijoyKeyboardService : InputMethodService() {
         card.visibility = View.VISIBLE
         card.removeAllViews()
 
-        // হেডলাইন রো: DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉 + Facebook লিংক বাটন + বন্ধ (✕)
+        // হেডলাইন রো: DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉 + গোল Facebook লোগো + বন্ধ (✕)
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(24)
+                dp(26)
             ).apply {
                 bottomMargin = dp(3)
             }
         }
 
-        val headlineText = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉 "
         val headlineTv = TextView(this).apply {
-            text = headlineText
+            text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉 "
             maxLines = 1
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#111827"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.3f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.5f)
         }
 
-        val fbLinkSpannable = SpannableString("Facebook").apply {
+        val fbSpannable = SpannableString("f").apply {
             setSpan(URLSpan(facebookUrl), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        val fbLogoBtn = Button(this).apply {
-            text = fbLinkSpannable
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(4), 0, dp(4), 0)
-            setBackgroundColor(Color.parseColor("#1877F2"))
-            setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.85f).apply {
-                rightMargin = dp(3)
+        val circleSize = dp(24)
+        val fbCircleBtn = createRoundedButton(
+            label = fbSpannable,
+            bgColor = Color.parseColor("#1877F2"),
+            txtColor = Color.WHITE,
+            textSp = 13f,
+            radiusDp = 999,
+            padH = 0,
+            padV = 0
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(circleSize, circleSize).apply {
+                rightMargin = dp(4)
             }
             setOnClickListener { openFacebookProfile() }
         }
 
-        val closeBtn = Button(this).apply {
-            text = "✕"
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, 0)
-            setBackgroundColor(Color.parseColor("#DC2626"))
-            setTextColor(Color.WHITE)
+        val closeBtn = createRoundedButton(
+            label = "✕",
+            bgColor = Color.parseColor("#DC2626"),
+            txtColor = Color.WHITE,
+            textSp = 11f,
+            radiusDp = 8,
+            padH = 0,
+            padV = 0
+        ).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.45f)
             setOnClickListener {
                 isSettingsOpen = false
@@ -630,11 +656,11 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         headerRow.addView(headlineTv)
-        headerRow.addView(fbLogoBtn)
+        headerRow.addView(fbCircleBtn)
         headerRow.addView(closeBtn)
         card.addView(headerRow)
 
-        // ট্যাব বার: ক্লিপবোর্ড | সাইজ
+        // ট্যাব বার: ক্লিপবোর্ড | সাইজ (রাউন্ডেড বর্ডার)
         val tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -645,14 +671,15 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        val clipBtn = Button(this).apply {
-            text = "ক্লিপবোর্ড (${clipboardItems.size})"
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, 0)
-            setBackgroundColor(if (activeSettingsTab == "clipboard") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
-            setTextColor(if (activeSettingsTab == "clipboard") Color.WHITE else Color.parseColor("#111827"))
+        val clipBtn = createRoundedButton(
+            label = "ক্লিপবোর্ড (${clipboardItems.size})",
+            bgColor = if (activeSettingsTab == "clipboard") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"),
+            txtColor = if (activeSettingsTab == "clipboard") Color.WHITE else Color.parseColor("#111827"),
+            textSp = 11f,
+            radiusDp = 8,
+            padH = 2,
+            padV = 0
+        ).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                 rightMargin = dp(3)
             }
@@ -663,14 +690,15 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        val sizeBtn = Button(this).apply {
-            text = "সাইজ (${rowHeightDp})"
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, 0)
-            setBackgroundColor(if (activeSettingsTab == "size") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
-            setTextColor(if (activeSettingsTab == "size") Color.WHITE else Color.parseColor("#111827"))
+        val sizeBtn = createRoundedButton(
+            label = "সাইজ (${rowHeightDp})",
+            bgColor = if (activeSettingsTab == "size") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"),
+            txtColor = if (activeSettingsTab == "size") Color.WHITE else Color.parseColor("#111827"),
+            textSp = 11f,
+            radiusDp = 8,
+            padH = 2,
+            padV = 0
+        ).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                 leftMargin = dp(3)
             }
@@ -694,14 +722,15 @@ class BijoyKeyboardService : InputMethodService() {
                 )
             }
 
-            val downArrowBtn = Button(this).apply {
-                text = "▼ ছোট"
-                isAllCaps = false
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(4), 0, dp(4), 0)
-                setBackgroundColor(Color.parseColor("#2563EB"))
-                setTextColor(Color.WHITE)
+            val downArrowBtn = createRoundedButton(
+                label = "▼ ছোট",
+                bgColor = Color.parseColor("#2563EB"),
+                txtColor = Color.WHITE,
+                textSp = 12f,
+                radiusDp = 9,
+                padH = 4,
+                padV = 0
+            ).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     rightMargin = dp(4)
                 }
@@ -724,14 +753,15 @@ class BijoyKeyboardService : InputMethodService() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f)
             }
 
-            val upArrowBtn = Button(this).apply {
-                text = "▲ বড়"
-                isAllCaps = false
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(4), 0, dp(4), 0)
-                setBackgroundColor(Color.parseColor("#2563EB"))
-                setTextColor(Color.WHITE)
+            val upArrowBtn = createRoundedButton(
+                label = "▲ বড়",
+                bgColor = Color.parseColor("#2563EB"),
+                txtColor = Color.WHITE,
+                textSp = 12f,
+                radiusDp = 9,
+                padH = 4,
+                padV = 0
+            ).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     leftMargin = dp(4)
                 }
@@ -771,15 +801,17 @@ class BijoyKeyboardService : InputMethodService() {
                     }
 
                     val prefix = if (entry.pinned) "📌 " else ""
-                    val pasteItemBtn = Button(this).apply {
-                        text = prefix + entry.text.replace("\n", " ")
+                    val pasteItemBtn = createRoundedButton(
+                        label = prefix + entry.text.replace("\n", " "),
+                        bgColor = if (entry.pinned) Color.parseColor("#FEF3C7") else Color.WHITE,
+                        txtColor = Color.parseColor("#111827"),
+                        textSp = 11f,
+                        radiusDp = 7,
+                        padH = 5,
+                        padV = 0
+                    ).apply {
                         maxLines = 1
-                        isAllCaps = false
                         gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                        setBackgroundColor(if (entry.pinned) Color.parseColor("#FEF3C7") else Color.WHITE)
-                        setTextColor(Color.parseColor("#111827"))
-                        setPadding(dp(5), 0, dp(5), 0)
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3.2f).apply {
                             rightMargin = dp(2)
                         }
@@ -788,13 +820,15 @@ class BijoyKeyboardService : InputMethodService() {
                         }
                     }
 
-                    val pinBtn = Button(this).apply {
-                        text = if (entry.pinned) "📌" else "📍"
-                        isAllCaps = false
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                        setPadding(0, 0, 0, 0)
-                        setBackgroundColor(if (entry.pinned) Color.parseColor("#F59E0B") else Color.parseColor("#E5E7EB"))
-                        setTextColor(Color.parseColor("#111827"))
+                    val pinBtn = createRoundedButton(
+                        label = if (entry.pinned) "📌" else "📍",
+                        bgColor = if (entry.pinned) Color.parseColor("#F59E0B") else Color.parseColor("#E5E7EB"),
+                        txtColor = Color.parseColor("#111827"),
+                        textSp = 10f,
+                        radiusDp = 7,
+                        padH = 0,
+                        padV = 0
+                    ).apply {
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.55f).apply {
                             rightMargin = dp(2)
                         }
@@ -809,13 +843,15 @@ class BijoyKeyboardService : InputMethodService() {
                         }
                     }
 
-                    val delBtn = Button(this).apply {
-                        text = "🗑"
-                        isAllCaps = false
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                        setPadding(0, 0, 0, 0)
-                        setBackgroundColor(Color.parseColor("#DC2626"))
-                        setTextColor(Color.WHITE)
+                    val delBtn = createRoundedButton(
+                        label = "🗑",
+                        bgColor = Color.parseColor("#DC2626"),
+                        txtColor = Color.WHITE,
+                        textSp = 10f,
+                        radiusDp = 7,
+                        padH = 0,
+                        padV = 0
+                    ).apply {
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.55f)
                         setOnClickListener {
                             clipboardItems.remove(entry)
