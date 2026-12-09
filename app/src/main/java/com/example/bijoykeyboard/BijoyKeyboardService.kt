@@ -787,7 +787,7 @@ class BijoyKeyboardService : InputMethodService() {
         val headlineTv = TextView(this).apply {
             text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉"
             maxLines = 1
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#111827"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.1f).apply {
@@ -807,7 +807,7 @@ class BijoyKeyboardService : InputMethodService() {
             bgColor = Color.WHITE,
             pressedBgColor = Color.parseColor("#ECFDF5"),
             txtColor = fbGreen,
-            textSp = 18f,
+            textSp = 16f,
             radiusDp = 900,
             padH = 0,
             padV = 0,
