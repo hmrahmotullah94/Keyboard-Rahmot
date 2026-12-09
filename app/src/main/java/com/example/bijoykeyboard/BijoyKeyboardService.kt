@@ -1,21 +1,44 @@
 package com.example.bijoykeyboard
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 
 class BijoyKeyboardService : InputMethodService() {
 
+    private enum class KeyboardSize(val label: String, val rowHeightDp: Int, val textSp: Float) {
+        SMALL("ছোট", 38, 14f),
+        MEDIUM("মাঝারি", 46, 16f),
+        LARGE("বড়", 54, 18f)
+    }
+
     private var isBijoyMode = true
     private var isShiftOn = false
+    private var isCtrlOn = false
+    private var currentSize = KeyboardSize.MEDIUM
+    private var isSettingsOpen = false
+    private var activeSettingsTab = "clipboard" // "clipboard" or "size"
 
-    // JS লজিকের মতো g-প্রেস ও pendingKar স্টেট
+    private val clipboardHistory = mutableListOf<String>()
+
+    // বিজয় কম্পোজার স্টেট
     private var gPressed = false
     private var pendingKar: String = ""
 
@@ -23,17 +46,7 @@ class BijoyKeyboardService : InputMethodService() {
     private val postKarsAndModifiers = setOf("ে", "ি", "ৈ", "ৗ", "ো", "ৌ", "া", "ী", "ূ", "ু", "ৃ", "়")
     private val virama = "্"
 
-    private val banglaConsonants = setOf(
-        "ক", "খ", "গ", "ঘ", "ঙ",
-        "চ", "ছ", "জ", "ঝ", "ঞ",
-        "ট", "ঠ", "ড", "ঢ", "ণ",
-        "ত", "থ", "দ", "ধ", "ন",
-        "প", "ফ", "ব", "ভ", "ম",
-        "য", "র", "ল", "শ", "ষ", "স", "হ",
-        "ড়", "ঢ়", "য়", "ড়", "ঢ়", "য়", "ৎ"
-    )
-
-    // ফিজিক্যাল কিবোর্ড Normal ম্যাপিং (rawChar ভিত্তিক)
+    // ফিজিক্যাল কিবোর্ড Normal ম্যাপিং
     private val physicalNormalMap: Map<Int, Pair<Char, String>> = mapOf(
         KeyEvent.KEYCODE_Q to ('q' to "ঙ"),
         KeyEvent.KEYCODE_W to ('w' to "য"),
@@ -78,7 +91,7 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_SPACE to (' ' to " ")
     )
 
-    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং (rawChar ভিত্তিক)
+    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং
     private val physicalShiftMap: Map<Int, Pair<Char, String>> = mapOf(
         KeyEvent.KEYCODE_Q to ('Q' to "ং"),
         KeyEvent.KEYCODE_W to ('W' to "য়"),
@@ -118,6 +131,12 @@ class BijoyKeyboardService : InputMethodService() {
     private lateinit var row2: LinearLayout
     private lateinit var row3: LinearLayout
     private lateinit var row4: LinearLayout
+    private lateinit var keysContainer: LinearLayout
+    private lateinit var settingsPanel: LinearLayout
+
+    private val mainRows: List<LinearLayout> by lazy {
+        listOf(rowNumbers, row1, row2, row3, row4)
+    }
 
     private val enNumbers = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
     private val bnNumbers = listOf("১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০")
@@ -126,7 +145,6 @@ class BijoyKeyboardService : InputMethodService() {
     private val enRow2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
     private val enRow3 = listOf("z", "x", "c", "v", "b", "n", "m")
 
-    // অন-স্ক্রিন বিজয় সারিগুলো
     private val bnRow1 = listOf("ঙ", "য", "ড", "প", "ট", "চ", "জ", "হ", "গ", "ড়")
     private val bnRow2 = listOf("ৃ", "ু", "ি", "া", "্", "ব", "ক", "ত", "দ")
     private val bnRow3 = listOf("্র", "ও", "ে", "র", "ন", "স", "ম")
@@ -143,19 +161,112 @@ class BijoyKeyboardService : InputMethodService() {
         row3 = rootView.findViewById(R.id.row3)
         row4 = rootView.findViewById(R.id.row4)
 
+        keysContainer = (rowNumbers.parent as? LinearLayout) ?: LinearLayout(this)
+
+        // ডান পাশে সেটিংস ও ক্লিপবোর্ড প্যানেল যুক্ত করা
+        settingsPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#E5E7EB"))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                dp(190),
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        if (keysContainer.orientation == LinearLayout.VERTICAL && keysContainer.parent is LinearLayout) {
+            val outer = keysContainer.parent as LinearLayout
+            outer.orientation = LinearLayout.HORIZONTAL
+            settingsPanel.layoutParams = LinearLayout.LayoutParams(
+                dp(190),
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+            outer.addView(settingsPanel)
+        } else if (keysContainer.orientation == LinearLayout.VERTICAL) {
+            // fallback wrapper যদি layout_root সরাসরি vertical LinearLayout হয়
+            val parentGroup = keysContainer.parent as? android.view.ViewGroup
+            if (parentGroup != null) {
+                val idx = parentGroup.indexOfChild(keysContainer)
+                parentGroup.removeViewAt(idx)
+                val rowWrapper = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                }
+                keysContainer.layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+                rowWrapper.addView(keysContainer)
+                rowWrapper.addView(settingsPanel)
+                parentGroup.addView(rowWrapper, idx)
+            }
+        }
+
+        syncSystemClipboard()
+        applyRowHeights()
         renderKeyboard()
         return rootView
+    }
+
+    private fun applyRowHeights() {
+        val h = dp(currentSize.rowHeightDp)
+        mainRows.forEach { row ->
+            val lp = row.layoutParams ?: LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                h
+            )
+            lp.height = h
+            row.layoutParams = lp
+        }
+        if (::settingsPanel.isInitialized) {
+            val totalHeight = h * mainRows.size
+            val spLp = settingsPanel.layoutParams ?: LinearLayout.LayoutParams(dp(190), totalHeight)
+            spLp.height = totalHeight
+            settingsPanel.layoutParams = spLp
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
 
-        if (event.isCtrlPressed && keyCode == KeyEvent.KEYCODE_SPACE) {
+        val ctrlActive = event.isCtrlPressed || isCtrlOn
+
+        if (ctrlActive && keyCode == KeyEvent.KEYCODE_SPACE) {
             isBijoyMode = !isBijoyMode
             isShiftOn = false
+            isCtrlOn = false
             resetBijoyComposer()
             renderKeyboard()
             return true
+        }
+
+        // Ctrl + C / V / X ফিজিক্যাল শর্টকাট
+        if (ctrlActive) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_C -> {
+                    performCopy()
+                    isCtrlOn = false
+                    renderKeyboard()
+                    return true
+                }
+                KeyEvent.KEYCODE_V -> {
+                    performPaste()
+                    isCtrlOn = false
+                    renderKeyboard()
+                    return true
+                }
+                KeyEvent.KEYCODE_X -> {
+                    performCut()
+                    isCtrlOn = false
+                    renderKeyboard()
+                    return true
+                }
+            }
         }
 
         if (
@@ -166,7 +277,6 @@ class BijoyKeyboardService : InputMethodService() {
             keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
             keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
             keyCode == KeyEvent.KEYCODE_TAB ||
-            event.isCtrlPressed ||
             event.isAltPressed ||
             event.isMetaPressed
         ) {
@@ -207,6 +317,8 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun renderKeyboard() {
+        applyRowHeights()
+
         rowNumbers.removeAllViews()
         row1.removeAllViews()
         row2.removeAllViews()
@@ -244,69 +356,357 @@ class BijoyKeyboardService : InputMethodService() {
             })
         }
 
-        // সাইডে খণ্ড ত ('ৎ') বাটন (বিজয় মোডে)
+        // সাইডে খণ্ড ত ('ৎ') বাটন (বিজয় মোডে) এবং সেটিংস বাটন
         if (isBijoyMode) {
             val khondoLabel = if (isShiftOn) "ঃ" else "ৎ"
-            row2.addView(createKeyButton(khondoLabel, 0.95f, isSpecial = true) {
+            row2.addView(createKeyButton(khondoLabel, 0.9f, isSpecial = true) {
                 handleOnScreenKey(khondoLabel)
                 autoDisableShift()
             })
         }
-
-        val shiftLabel = if (isShiftOn) "⇧ ON" else "⇧"
-        val shiftBtn = createKeyButton(shiftLabel, 1.35f, isSpecial = true, isActive = isShiftOn) {
-            isShiftOn = !isShiftOn
+        row2.addView(createKeyButton("⚙", 0.9f, isSpecial = true, isActive = isSettingsOpen) {
+            isSettingsOpen = !isSettingsOpen
             renderKeyboard()
-        }
-        row3.addView(shiftBtn)
+        })
 
+        // ৩য় সারি: Z, X (লং-প্রেস = Cut), C (ট্যাপ = Copy), V (লং-প্রেস = Paste) ইত্যাদি + ডান পাশে নিচে Shift, Ctrl, Backspace
         val keys3 = when {
             !isBijoyMode -> if (isShiftOn) enRow3.map { it.uppercase() } else enRow3
             isShiftOn -> bnShiftRow3
             else -> bnRow3
         }
         keys3.forEach { key ->
-            row3.addView(createKeyButton(key, 1f, isSpecial = false) {
-                handleOnScreenKey(key)
-                autoDisableShift()
-            })
+            val lower = key.lowercase()
+            when (lower) {
+                "c" -> {
+                    row3.addView(createKeyButton(key, 1f, isSpecial = false) {
+                        performCopy()
+                        autoDisableShift()
+                    })
+                }
+                "v" -> {
+                    row3.addView(createLongPressKeyButton(
+                        label = key,
+                        weight = 1f,
+                        isSpecial = false,
+                        longPressDurationMs = 450L,
+                        onShortTap = {
+                            handleOnScreenKey(key)
+                            autoDisableShift()
+                        },
+                        onLongPress = {
+                            performPaste()
+                            autoDisableShift()
+                        }
+                    ))
+                }
+                "x" -> {
+                    row3.addView(createLongPressKeyButton(
+                        label = key,
+                        weight = 1f,
+                        isSpecial = false,
+                        longPressDurationMs = 450L,
+                        onShortTap = {
+                            handleOnScreenKey(key)
+                            autoDisableShift()
+                        },
+                        onLongPress = {
+                            performCut()
+                            autoDisableShift()
+                        }
+                    ))
+                }
+                else -> {
+                    row3.addView(createKeyButton(key, 1f, isSpecial = false) {
+                        handleOnScreenKey(key)
+                        autoDisableShift()
+                    })
+                }
+            }
         }
 
-        val backspaceBtn = createKeyButton("⌫", 1.35f, isSpecial = true) {
+        val shiftLabel = if (isShiftOn) "⇧" else "⇧"
+        row3.addView(createKeyButton(shiftLabel, 1.15f, isSpecial = true, isActive = isShiftOn) {
+            isShiftOn = !isShiftOn
+            renderKeyboard()
+        })
+
+        row3.addView(createKeyButton("Ctrl", 1.1f, isSpecial = true, isActive = isCtrlOn) {
+            isCtrlOn = !isCtrlOn
+            renderKeyboard()
+        })
+
+        row3.addView(createKeyButton("⌫", 1.25f, isSpecial = true) {
             handleBackspace()
-        }
-        row3.addView(backspaceBtn)
+        })
 
+        // ৪র্থ সারি (নিচের সারি): ভাষা, বিরামচিহ্ন, স্পেস, ডান পাশে এন্টার
         val langLabel = if (isBijoyMode) "EN" else "বিজয়"
-        val langBtn = createKeyButton(langLabel, 1.45f, isSpecial = true, isActive = true) {
+        row4.addView(createKeyButton(langLabel, 1.4f, isSpecial = true, isActive = true) {
             isBijoyMode = !isBijoyMode
             isShiftOn = false
+            isCtrlOn = false
             resetBijoyComposer()
             renderKeyboard()
-        }
-        row4.addView(langBtn)
+        })
 
         val leftSymbol = if (isBijoyMode) "ঃ" else ","
-        row4.addView(createKeyButton(leftSymbol, 1f, isSpecial = true) {
+        row4.addView(createKeyButton(leftSymbol, 0.95f, isSpecial = true) {
             handleOnScreenKey(leftSymbol)
         })
 
         val spaceLabel = if (isBijoyMode) "বিজয় বাংলা (Space)" else "English (Space)"
-        row4.addView(createKeyButton(spaceLabel, 4.0f, isSpecial = false) {
+        row4.addView(createKeyButton(spaceLabel, 3.8f, isSpecial = false) {
             resetBijoyComposer()
             commitText(" ")
         })
 
         val rightSymbol = if (isBijoyMode) "।" else "."
-        row4.addView(createKeyButton(rightSymbol, 1f, isSpecial = true) {
+        row4.addView(createKeyButton(rightSymbol, 0.95f, isSpecial = true) {
             handleOnScreenKey(rightSymbol)
         })
 
-        val enterBtn = createKeyButton("↵", 1.45f, isSpecial = true) {
+        row4.addView(createKeyButton("↵", 1.45f, isSpecial = true) {
             resetBijoyComposer()
             handleEnter()
+        })
+
+        renderSettingsPanel()
+    }
+
+    private fun renderSettingsPanel() {
+        if (!::settingsPanel.isInitialized) return
+        if (!isSettingsOpen) {
+            settingsPanel.visibility = View.GONE
+            return
         }
-        row4.addView(enterBtn)
+
+        settingsPanel.visibility = View.VISIBLE
+        settingsPanel.removeAllViews()
+
+        // ট্যাব বার: ক্লিপবোর্ড ও কিবোর্ড সাইজ
+        val tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(30)
+            ).apply {
+                bottomMargin = dp(4)
+            }
+        }
+
+        val clipTab = Button(this).apply {
+            text = "ক্লিপবোর্ড"
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, 0)
+            setBackgroundColor(if (activeSettingsTab == "clipboard") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
+            setTextColor(if (activeSettingsTab == "clipboard") Color.WHITE else Color.parseColor("#111827"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                rightMargin = dp(2)
+            }
+            setOnClickListener {
+                activeSettingsTab = "clipboard"
+                syncSystemClipboard()
+                renderSettingsPanel()
+            }
+        }
+
+        val sizeTab = Button(this).apply {
+            text = "সাইজ"
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, 0)
+            setBackgroundColor(if (activeSettingsTab == "size") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"))
+            setTextColor(if (activeSettingsTab == "size") Color.WHITE else Color.parseColor("#111827"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                leftMargin = dp(2)
+            }
+            setOnClickListener {
+                activeSettingsTab = "size"
+                renderSettingsPanel()
+            }
+        }
+
+        tabRow.addView(clipTab)
+        tabRow.addView(sizeTab)
+        settingsPanel.addView(tabRow)
+
+        if (activeSettingsTab == "size") {
+            val title = TextView(this).apply {
+                text = "কিবোর্ড লেআউট সাইজ:"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#111827"))
+                setPadding(0, dp(2), 0, dp(4))
+            }
+            settingsPanel.addView(title)
+
+            KeyboardSize.entries.forEach { sz ->
+                val active = (sz == currentSize)
+                val btn = Button(this).apply {
+                    text = if (active) "✓ ${sz.label}" else sz.label
+                    isAllCaps = false
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    typeface = Typeface.DEFAULT_BOLD
+                    setPadding(0, 0, 0, 0)
+                    setBackgroundColor(if (active) Color.parseColor("#2563EB") else Color.WHITE)
+                    setTextColor(if (active) Color.WHITE else Color.parseColor("#111827"))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(32)
+                    ).apply {
+                        bottomMargin = dp(4)
+                    }
+                    setOnClickListener {
+                        currentSize = sz
+                        renderKeyboard()
+                    }
+                }
+                settingsPanel.addView(btn)
+            }
+        } else {
+            syncSystemClipboard()
+            val scroll = ScrollView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+            }
+            val listBox = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+
+            if (clipboardHistory.isEmpty()) {
+                val emptyTv = TextView(this).apply {
+                    text = "ক্লিপবোর্ড খালি।\nC চেপে কপি বা V ধরে পেস্ট করুন।"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    setTextColor(Color.parseColor("#374151"))
+                    setPadding(dp(2), dp(4), dp(2), dp(4))
+                }
+                listBox.addView(emptyTv)
+            } else {
+                clipboardHistory.forEach { clipText ->
+                    val itemBtn = Button(this).apply {
+                        text = clipText.replace("\n", " ")
+                        maxLines = 1
+                        isAllCaps = false
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setBackgroundColor(Color.WHITE)
+                        setTextColor(Color.parseColor("#111827"))
+                        setPadding(dp(6), dp(2), dp(6), dp(2))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            dp(30)
+                        ).apply {
+                            bottomMargin = dp(3)
+                        }
+                        setOnClickListener {
+                            commitText(clipText)
+                        }
+                    }
+                    listBox.addView(itemBtn)
+                }
+            }
+
+            scroll.addView(listBox)
+            settingsPanel.addView(scroll)
+
+            val clearBtn = Button(this).apply {
+                text = "ক্লিপবোর্ড মুছুন"
+                isAllCaps = false
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setBackgroundColor(Color.parseColor("#DC2626"))
+                setTextColor(Color.WHITE)
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(28)
+                ).apply {
+                    topMargin = dp(3)
+                }
+                setOnClickListener {
+                    clipboardHistory.clear()
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("", ""))
+                    renderSettingsPanel()
+                }
+            }
+            settingsPanel.addView(clearBtn)
+        }
+    }
+
+    private fun performCopy() {
+        val ic = currentInputConnection ?: return
+        val selected = ic.getSelectedText(0)?.toString()
+        val textToCopy = if (!selected.isNullOrEmpty()) {
+            selected
+        } else {
+            ic.getTextBeforeCursor(500, 0)?.toString() ?: ""
+        }
+
+        if (textToCopy.isNotEmpty()) {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", textToCopy))
+            addClipboardItem(textToCopy)
+            Toast.makeText(this, "কপি হয়েছে", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun performCut() {
+        val ic = currentInputConnection ?: return
+        val selected = ic.getSelectedText(0)?.toString()
+        if (!selected.isNullOrEmpty()) {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", selected))
+            addClipboardItem(selected)
+            ic.commitText("", 1)
+            Toast.makeText(this, "কাট হয়েছে", Toast.LENGTH_SHORT).show()
+        } else {
+            val before = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
+            if (before.isNotEmpty()) {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", before))
+                addClipboardItem(before)
+                ic.deleteSurroundingText(before.length, 0)
+                Toast.makeText(this, "কাট হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun performPaste() {
+        syncSystemClipboard()
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+            ?: clipboardHistory.firstOrNull()
+
+        if (!clipText.isNullOrEmpty()) {
+            addClipboardItem(clipText)
+            commitText(clipText)
+        }
+    }
+
+    private fun syncSystemClipboard() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+        if (!text.isNullOrEmpty()) {
+            addClipboardItem(text)
+        }
+    }
+
+    private fun addClipboardItem(text: String) {
+        clipboardHistory.remove(text)
+        clipboardHistory.add(0, text)
+        if (clipboardHistory.size > 20) {
+            clipboardHistory.removeAt(clipboardHistory.lastIndex)
+        }
+        if (::settingsPanel.isInitialized && isSettingsOpen && activeSettingsTab == "clipboard") {
+            renderSettingsPanel()
+        }
     }
 
     private fun handleOnScreenKey(label: String) {
@@ -363,7 +763,6 @@ class BijoyKeyboardService : InputMethodService() {
         val beforeFull = ic.getTextBeforeCursor(32, 0)?.toString() ?: ""
         val afterFull = ic.getTextAfterCursor(32, 0)?.toString() ?: ""
 
-        // g চাপলে হসন্ত / স্বরবর্ণ মোড চালু করা
         if (rawChar == 'g') {
             gPressed = true
             return true
@@ -394,13 +793,11 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        // আগে 'ি', 'ে' বা 'ৈ' চাপলে পেন্ডিং কার হিসেবে রাখা
         if (mapped in preConsonantKars && pendingKar.isEmpty()) {
             pendingKar = mapped
             return true
         }
 
-        // রেফ ('A' / 'Shift+A') হ্যান্ডলিং
         if (rawChar == 'A') {
             if (beforeFull.isNotEmpty()) {
                 val lastChar = beforeFull.last().toString()
@@ -416,7 +813,6 @@ class BijoyKeyboardService : InputMethodService() {
             return true
         }
 
-        // পেন্ডিং কার থাকলে বর্তমান অক্ষর/যুক্তবর্ণের পরে বসানো
         if (pendingKar.isNotEmpty()) {
             val nextBefore = beforeFull + mapped + pendingKar
             pendingKar = ""
@@ -424,7 +820,6 @@ class BijoyKeyboardService : InputMethodService() {
             return true
         }
 
-        // হসন্ত দিয়ে শুরু হলে (যেমন যুক্তবর্ণের অংশ) আগের কারের আগে হসন্ত বসানো
         if (mapped.startsWith(virama)) {
             val lastChar = if (beforeFull.isNotEmpty()) beforeFull.last().toString() else ""
             val nextBefore = if (lastChar in setOf("ে", "ি", "ৈ", "ৗ", "ো", "ৌ")) {
@@ -436,7 +831,6 @@ class BijoyKeyboardService : InputMethodService() {
             return true
         }
 
-        // 'ে' এর পর 'া' -> 'ো' এবং 'ে' এর পর 'ৗ' -> 'ৌ'
         val lastChar = if (beforeFull.isNotEmpty()) beforeFull.last().toString() else ""
         val nextBefore = when {
             lastChar == "ে" && mapped == "া" -> beforeFull.dropLast(1) + "ো"
@@ -476,7 +870,7 @@ class BijoyKeyboardService : InputMethodService() {
         return Button(this).apply {
             text = label
             isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, currentSize.textSp)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
@@ -488,20 +882,85 @@ class BijoyKeyboardService : InputMethodService() {
             }
             val txtColor = if (isActive) Color.WHITE else Color.parseColor("#111827")
 
-            setBackgroundColor(bgColor)
+            background = GradientDrawable().apply {
+                setColor(bgColor)
+                cornerRadius = dp(4).toFloat()
+            }
             setTextColor(txtColor)
 
-            val params = LinearLayout.LayoutParams(
+            layoutParams = LinearLayout.LayoutParams(
                 0,
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 weight
             ).apply {
-                setMargins(2, 2, 2, 2)
+                setMargins(dp(2), dp(2), dp(2), dp(2))
             }
-            layoutParams = params
 
             setOnClickListener { onClick() }
         }
+    }
+
+    private fun createLongPressKeyButton(
+        label: String,
+        weight: Float,
+        isSpecial: Boolean,
+        longPressDurationMs: Long = 450L,
+        onShortTap: () -> Unit,
+        onLongPress: () -> Unit
+    ): Button {
+        val btn = createKeyButton(label, weight, isSpecial, isActive = false, onClick = {})
+        val handler = Handler(Looper.getMainLooper())
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        var longPressTriggered = false
+        var startX = 0f
+        var startY = 0f
+
+        val longPressRunnable = Runnable {
+            longPressTriggered = true
+            onLongPress()
+        }
+
+        btn.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    longPressTriggered = false
+                    startX = event.x
+                    startY = event.y
+                    v.isPressed = true
+                    handler.postDelayed(longPressRunnable, longPressDurationMs)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (Math.abs(event.x - startX) > touchSlop || Math.abs(event.y - startY) > touchSlop) {
+                        handler.removeCallbacks(longPressRunnable)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    handler.removeCallbacks(longPressRunnable)
+                    v.isPressed = false
+                    if (!longPressTriggered) {
+                        onShortTap()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(longPressRunnable)
+                    v.isPressed = false
+                    true
+                }
+                else -> false
+            }
+        }
+        return btn
+    }
+
+    private fun dp(value: Int): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).toInt()
     }
 
     private fun commitText(text: String) {
