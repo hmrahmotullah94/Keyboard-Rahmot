@@ -267,24 +267,60 @@ class BijoyKeyboardService : InputMethodService() {
         }
         rootFrame.addView(inflated)
 
+        // ন্যারো ও লম্বা (উঁচু) ক্লিপবোর্ড ডায়ালগ বক্স + সোয়াইপ করে সরানোর সুবিধা
         floatingSettingsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(dp(7), dp(6), dp(7), dp(6))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#F3F4F6"))
                 cornerRadius = dp(12).toFloat()
                 setStroke(dp(1), Color.parseColor("#9CA3AF"))
             }
-            elevation = dp(6).toFloat()
+            elevation = dp(8).toFloat()
             val lp = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                dp(146)
+                dp(278),
+                dp(240)
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                setMargins(dp(10), dp(6), dp(10), dp(6))
+                setMargins(dp(16), dp(2), dp(16), dp(2))
             }
             layoutParams = lp
+
+            var startX = 0f
+            val swipeCloseThreshold = dp(64).toFloat()
+            setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = event.rawX
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.rawX - startX
+                        v.translationX = dx
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val dx = event.rawX - startX
+                        if (abs(dx) >= swipeCloseThreshold) {
+                            v.animate()
+                                .translationX(if (dx > 0) dp(240).toFloat() else -dp(240).toFloat())
+                                .setDuration(140L)
+                                .withEndAction {
+                                    isSettingsOpen = false
+                                    v.visibility = View.GONE
+                                    v.translationX = 0f
+                                    renderKeyboard()
+                                }
+                                .start()
+                        } else {
+                            v.animate().translationX(0f).setDuration(140L).start()
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
         }
 
         rootFrame.addView(floatingSettingsCard)
@@ -718,10 +754,12 @@ class BijoyKeyboardService : InputMethodService() {
         isSettingsOpen = !isSettingsOpen
         val card = floatingSettingsCard ?: return
         if (isSettingsOpen) {
+            card.translationX = 0f
             syncSystemClipboard()
             card.visibility = View.VISIBLE
             renderFloatingSettings()
         } else {
+            card.translationX = 0f
             card.visibility = View.GONE
         }
     }
@@ -742,18 +780,18 @@ class BijoyKeyboardService : InputMethodService() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(28)
             ).apply {
-                bottomMargin = dp(3)
+                bottomMargin = dp(4)
             }
         }
 
         val headlineTv = TextView(this).apply {
             text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉"
             maxLines = 1
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.2f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#111827"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.3f).apply {
-                rightMargin = dp(4)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.1f).apply {
+                rightMargin = dp(3)
             }
         }
 
@@ -762,13 +800,13 @@ class BijoyKeyboardService : InputMethodService() {
             setSpan(ForegroundColorSpan(lightGreen), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             setSpan(URLSpan(facebookUrl), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        val circleSize = dp(26)
+        val circleSize = dp(25)
         val fbCircleBtn = createRoundedButton(
             label = fbSpannable,
             bgColor = Color.WHITE,
             pressedBgColor = Color.parseColor("#F0FDF4"),
             txtColor = lightGreen,
-            textSp = 15f,
+            textSp = 14.5f,
             radiusDp = 999,
             padH = 0,
             padV = 0,
@@ -776,7 +814,7 @@ class BijoyKeyboardService : InputMethodService() {
             strokeWidthDp = 1
         ).apply {
             layoutParams = LinearLayout.LayoutParams(circleSize, circleSize).apply {
-                rightMargin = dp(4)
+                rightMargin = dp(3)
             }
             setOnClickListener { openFacebookProfile() }
         }
@@ -791,10 +829,11 @@ class BijoyKeyboardService : InputMethodService() {
             padH = 0,
             padV = 0
         ).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.45f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.5f)
             setOnClickListener {
                 isSettingsOpen = false
                 card.visibility = View.GONE
+                renderKeyboard()
             }
         }
 
@@ -807,9 +846,9 @@ class BijoyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(25)
+                dp(26)
             ).apply {
-                bottomMargin = dp(3)
+                bottomMargin = dp(4)
             }
         }
 
@@ -818,7 +857,7 @@ class BijoyKeyboardService : InputMethodService() {
             bgColor = if (activeSettingsTab == "clipboard") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"),
             pressedBgColor = if (activeSettingsTab == "clipboard") Color.parseColor("#22C55E") else Color.parseColor("#E5E7EB"),
             txtColor = if (activeSettingsTab == "clipboard") Color.WHITE else Color.parseColor("#111827"),
-            textSp = 11f,
+            textSp = 10.5f,
             radiusDp = 8,
             padH = 2,
             padV = 0
@@ -838,7 +877,7 @@ class BijoyKeyboardService : InputMethodService() {
             bgColor = if (activeSettingsTab == "size") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"),
             pressedBgColor = if (activeSettingsTab == "size") Color.parseColor("#22C55E") else Color.parseColor("#E5E7EB"),
             txtColor = if (activeSettingsTab == "size") Color.WHITE else Color.parseColor("#111827"),
-            textSp = 11f,
+            textSp = 10.5f,
             radiusDp = 8,
             padH = 2,
             padV = 0
@@ -862,7 +901,7 @@ class BijoyKeyboardService : InputMethodService() {
                 gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(46)
+                    dp(68)
                 )
             }
 
@@ -894,7 +933,7 @@ class BijoyKeyboardService : InputMethodService() {
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#F0FDF4"))
+                setTextColor(Color.parseColor("#3B82F6"))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f)
             }
 
@@ -935,9 +974,9 @@ class BijoyKeyboardService : InputMethodService() {
                 }
                 card.addView(emptyTv)
             } else {
-                // সব হিস্ট্রি স্ক্রল করে দেখার জন্য ScrollView
                 val scrollView = ScrollView(this).apply {
                     isVerticalScrollBarEnabled = true
+                    isScrollbarFadingEnabled = false
                     overScrollMode = View.OVER_SCROLL_ALWAYS
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -959,7 +998,7 @@ class BijoyKeyboardService : InputMethodService() {
                         orientation = LinearLayout.HORIZONTAL
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
-                            dp(25)
+                            dp(28)
                         ).apply {
                             bottomMargin = dp(3)
                         }
@@ -978,7 +1017,7 @@ class BijoyKeyboardService : InputMethodService() {
                     ).apply {
                         maxLines = 1
                         gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3.2f).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 2.8f).apply {
                             rightMargin = dp(2)
                         }
                         setOnClickListener {
