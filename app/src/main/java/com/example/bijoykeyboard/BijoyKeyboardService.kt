@@ -356,7 +356,17 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_N to ('N' to "ষ"),
         KeyEvent.KEYCODE_M to ('M' to "শ"),
 
-        KeyEvent.KEYCODE_7 to ('&' to "ঁ")
+        // বিজয় কিবোর্ড শিফট + সংখ্যা সারি
+        KeyEvent.KEYCODE_1 to ('!' to "!"),
+        KeyEvent.KEYCODE_2 to ('@' to "@"),
+        KeyEvent.KEYCODE_3 to ('#' to "#"),
+        KeyEvent.KEYCODE_4 to ('$' to "$"),
+        KeyEvent.KEYCODE_5 to ('%' to "%"),
+        KeyEvent.KEYCODE_6 to ('^' to "^"),
+        KeyEvent.KEYCODE_7 to ('&' to "ঁ"),
+        KeyEvent.KEYCODE_8 to ('*' to "*"),
+        KeyEvent.KEYCODE_9 to ('(' to "("),
+        KeyEvent.KEYCODE_0 to (')' to ")")
     )
 
     private var keyboardContainerView: View? = null
@@ -372,6 +382,10 @@ class BijoyKeyboardService : InputMethodService() {
 
     private val enNumbers = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
     private val bnNumbers = listOf("১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০")
+
+    // বিজয় কিবোর্ডে শিফট চেপে উপরের সংখ্যা সারি
+    private val bnShiftNumbers = listOf("!", "@", "#", "$", "%", "^", "ঁ", "*", "(", ")")
+    private val enShiftNumbers = listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
 
     private val enRow1 = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
     private val enRow2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
@@ -891,10 +905,16 @@ class BijoyKeyboardService : InputMethodService() {
         }
         rowNumbers.removeAllViews()
 
-        val numbers = if (isBijoyMode) bnNumbers else enNumbers
+        val numbers = when {
+            isBijoyMode && isShiftOn -> bnShiftNumbers
+            isBijoyMode -> bnNumbers
+            isShiftOn -> enShiftNumbers
+            else -> enNumbers
+        }
         numbers.forEach { key ->
             rowNumbers.addView(createKeyButton(key, 1f, isSpecial = false, isNumberRow = true, showHover = true) {
                 handleOnScreenKey(key)
+                autoDisableShift()
             })
         }
 
@@ -1795,16 +1815,16 @@ class BijoyKeyboardService : InputMethodService() {
             "b", "ন", "ণ" -> KeyEvent.KEYCODE_B
             "n", "স", "ষ" -> KeyEvent.KEYCODE_N
             "m", "ম", "শ" -> KeyEvent.KEYCODE_M
-            "0", "০" -> KeyEvent.KEYCODE_0
-            "1", "১" -> KeyEvent.KEYCODE_1
-            "2", "২" -> KeyEvent.KEYCODE_2
-            "3", "৩" -> KeyEvent.KEYCODE_3
-            "4", "৪" -> KeyEvent.KEYCODE_4
-            "5", "৫" -> KeyEvent.KEYCODE_5
-            "6", "৬" -> KeyEvent.KEYCODE_6
-            "7", "৭" -> KeyEvent.KEYCODE_7
-            "8", "৮" -> KeyEvent.KEYCODE_8
-            "9", "৯" -> KeyEvent.KEYCODE_9
+            "0", "০", ")" -> KeyEvent.KEYCODE_0
+            "1", "১", "!" -> KeyEvent.KEYCODE_1
+            "2", "২", "@" -> KeyEvent.KEYCODE_2
+            "3", "৩", "#" -> KeyEvent.KEYCODE_3
+            "4", "৪", "$" -> KeyEvent.KEYCODE_4
+            "5", "৫", "%" -> KeyEvent.KEYCODE_5
+            "6", "৬", "^" -> KeyEvent.KEYCODE_6
+            "7", "৭", "ঁ", "&" -> KeyEvent.KEYCODE_7
+            "8", "৮", "*" -> KeyEvent.KEYCODE_8
+            "9", "৯", "(" -> KeyEvent.KEYCODE_9
             " " -> KeyEvent.KEYCODE_SPACE
             else -> null
         }
