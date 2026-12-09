@@ -4,8 +4,15 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
@@ -13,6 +20,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.text.style.URLSpan
 import android.util.TypedValue
 import android.view.Gravity
@@ -186,6 +194,7 @@ class BijoyKeyboardService : InputMethodService() {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             )
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         }
         rootFrame.addView(inflated)
 
@@ -201,7 +210,7 @@ class BijoyKeyboardService : InputMethodService() {
             elevation = dp(6).toFloat()
             val lp = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                dp(136)
+                dp(138)
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 setMargins(dp(10), dp(6), dp(10), dp(6))
@@ -214,14 +223,114 @@ class BijoyKeyboardService : InputMethodService() {
         return rootFrame
     }
 
+    // বাটন চাপলে উপরের দিকে ঝাপসা ছায়া ও হালকা রঙ পরিবর্তনের ড্রয়েবল
+    private fun createKeyStateDrawable(
+        normalBgColor: Int,
+        pressedBgColor: Int,
+        radiusDp: Int,
+        strokeColor: Int? = null,
+        strokeWidthDp: Int = 0
+    ): Drawable {
+        return object : Drawable() {
+            private var isPressedState = false
+
+            private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+            }
+            private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+            }
+            private val topGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.parseColor("#6660A5FA")
+                maskFilter = BlurMaskFilter(dp(7).toFloat(), BlurMaskFilter.Blur.NORMAL)
+            }
+
+            fun setPressed(pressed: Boolean) {
+                if (isPressedState != pressed) {
+                    isPressedState = pressed
+                    invalidateSelf()
+                }
+            }
+
+            override fun draw(canvas: Canvas) {
+                val r = dp(radiusDp).toFloat()
+                val rect = RectF(bounds)
+
+                if (isPressedState) {
+                    // উপরের দিকে ঝাপসা ছায়া
+                    val glowRect = RectF(
+                        rect.left + dp(1),
+                        rect.top - dp(4),
+                        rect.right - dp(1),
+                        rect.top + dp(6)
+                    )
+                    canvas.drawRoundRect(glowRect, r, r, topGlowPaint)
+                }
+
+                basePaint.color = if (isPressedState) pressedBgColor else normalBgColor
+                canvas.drawRoundRect(rect, r, r, basePaint)
+
+                if (strokeColor != null && strokeWidthDp > 0) {
+                    borderPaint.color = strokeColor
+                    borderPaint.strokeWidth = dp(strokeWidthDp).toFloat()
+                    canvas.drawRoundRect(rect, r, r, borderPaint)
+                }
+            }
+
+            override fun setAlpha(alpha: Int) {
+                basePaint.alpha = alpha
+                invalidateSelf()
+            }
+
+            override fun setColorFilter(colorFilter: ColorFilter?) {
+                basePaint.colorFilter = colorFilter
+                invalidateSelf()
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+        }
+    }
+
+    private fun attachPressBlurFeedback(
+        view: View,
+        normalBgColor: Int,
+        pressedBgColor: Int,
+        radiusDp: Int,
+        strokeColor: Int? = null,
+        strokeWidthDp: Int = 0,
+        extraTouchListener: ((View, MotionEvent) -> Boolean)? = null
+    ) {
+        val drawable = createKeyStateDrawable(
+            normalBgColor = normalBgColor,
+            pressedBgColor = pressedBgColor,
+            radiusDp = radiusDp,
+            strokeColor = strokeColor,
+            strokeWidthDp = strokeWidthDp
+        )
+        view.background = drawable
+
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> drawable.setPressed(true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> drawable.setPressed(false)
+            }
+            extraTouchListener?.invoke(v, event) ?: false
+        }
+    }
+
     private fun createRoundedButton(
         label: CharSequence,
         bgColor: Int,
+        pressedBgColor: Int,
         txtColor: Int,
         textSp: Float,
         radiusDp: Int = 8,
         padH: Int = 4,
-        padV: Int = 0
+        padV: Int = 0,
+        strokeColor: Int? = null,
+        strokeWidthDp: Int = 0
     ): Button {
         return Button(this).apply {
             text = label
@@ -231,10 +340,14 @@ class BijoyKeyboardService : InputMethodService() {
             gravity = Gravity.CENTER
             setPadding(dp(padH), dp(padV), dp(padH), dp(padV))
             setTextColor(txtColor)
-            background = GradientDrawable().apply {
-                setColor(bgColor)
-                cornerRadius = dp(radiusDp).toFloat()
-            }
+            attachPressBlurFeedback(
+                view = this,
+                normalBgColor = bgColor,
+                pressedBgColor = pressedBgColor,
+                radiusDp = radiusDp,
+                strokeColor = strokeColor,
+                strokeWidthDp = strokeWidthDp
+            )
         }
     }
 
@@ -397,9 +510,10 @@ class BijoyKeyboardService : InputMethodService() {
             row.removeAllViews()
         }
 
+        // ১ম সারি: সংখ্যা (একটু গাঢ় কালারে)
         val numbers = if (isBijoyMode) bnNumbers else enNumbers
         numbers.forEach { key ->
-            rowNumbers.addView(createKeyButton(key, 1f, isSpecial = false) {
+            rowNumbers.addView(createKeyButton(key, 1f, isSpecial = false, isNumberRow = true) {
                 handleOnScreenKey(key)
             })
         }
@@ -548,7 +662,7 @@ class BijoyKeyboardService : InputMethodService() {
             showKeyboardSwitcher()
         })
 
-        val symBtnLabel = if (isSymbolMode) "কখAb" else "?123"
+        val symBtnLabel = if (isSymbolMode) "কখগ" else "?123"
         row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode) {
             isSymbolMode = !isSymbolMode
             isShiftOn = false
@@ -599,39 +713,46 @@ class BijoyKeyboardService : InputMethodService() {
         card.visibility = View.VISIBLE
         card.removeAllViews()
 
-        // হেডলাইন রো: DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉 + গোল Facebook লোগো + বন্ধ (✕)
+        // হেডলাইন রো: একটু বড় ফন্টে সামঞ্জস্যপূর্ণ হেডলাইন + সাদা বাটনে হালকা সবুজ 'f' + বন্ধ (✕)
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(26)
+                dp(28)
             ).apply {
                 bottomMargin = dp(3)
             }
         }
 
         val headlineTv = TextView(this).apply {
-            text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉 "
+            text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉"
             maxLines = 1
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#111827"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.5f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.3f).apply {
+                rightMargin = dp(4)
+            }
         }
 
+        val lightGreen = Color.parseColor("#22C55E")
         val fbSpannable = SpannableString("f").apply {
+            setSpan(ForegroundColorSpan(lightGreen), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             setSpan(URLSpan(facebookUrl), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        val circleSize = dp(24)
+        val circleSize = dp(26)
         val fbCircleBtn = createRoundedButton(
             label = fbSpannable,
-            bgColor = Color.parseColor("#1877F2"),
-            txtColor = Color.WHITE,
-            textSp = 13f,
+            bgColor = Color.WHITE,
+            pressedBgColor = Color.parseColor("#F0FDF4"),
+            txtColor = lightGreen,
+            textSp = 15f,
             radiusDp = 999,
             padH = 0,
-            padV = 0
+            padV = 0,
+            strokeColor = Color.parseColor("#86EFAC"),
+            strokeWidthDp = 1
         ).apply {
             layoutParams = LinearLayout.LayoutParams(circleSize, circleSize).apply {
                 rightMargin = dp(4)
@@ -642,6 +763,7 @@ class BijoyKeyboardService : InputMethodService() {
         val closeBtn = createRoundedButton(
             label = "✕",
             bgColor = Color.parseColor("#DC2626"),
+            pressedBgColor = Color.parseColor("#EF4444"),
             txtColor = Color.WHITE,
             textSp = 11f,
             radiusDp = 8,
@@ -660,7 +782,6 @@ class BijoyKeyboardService : InputMethodService() {
         headerRow.addView(closeBtn)
         card.addView(headerRow)
 
-        // ট্যাব বার: ক্লিপবোর্ড | সাইজ (রাউন্ডেড বর্ডার)
         val tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -674,6 +795,7 @@ class BijoyKeyboardService : InputMethodService() {
         val clipBtn = createRoundedButton(
             label = "ক্লিপবোর্ড (${clipboardItems.size})",
             bgColor = if (activeSettingsTab == "clipboard") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"),
+            pressedBgColor = if (activeSettingsTab == "clipboard") Color.parseColor("#22C55E") else Color.parseColor("#E5E7EB"),
             txtColor = if (activeSettingsTab == "clipboard") Color.WHITE else Color.parseColor("#111827"),
             textSp = 11f,
             radiusDp = 8,
@@ -693,6 +815,7 @@ class BijoyKeyboardService : InputMethodService() {
         val sizeBtn = createRoundedButton(
             label = "সাইজ (${rowHeightDp})",
             bgColor = if (activeSettingsTab == "size") Color.parseColor("#16A34A") else Color.parseColor("#D1D5DB"),
+            pressedBgColor = if (activeSettingsTab == "size") Color.parseColor("#22C55E") else Color.parseColor("#E5E7EB"),
             txtColor = if (activeSettingsTab == "size") Color.WHITE else Color.parseColor("#111827"),
             textSp = 11f,
             radiusDp = 8,
@@ -725,6 +848,7 @@ class BijoyKeyboardService : InputMethodService() {
             val downArrowBtn = createRoundedButton(
                 label = "▼ ছোট",
                 bgColor = Color.parseColor("#2563EB"),
+                pressedBgColor = Color.parseColor("#3B82F6"),
                 txtColor = Color.WHITE,
                 textSp = 12f,
                 radiusDp = 9,
@@ -756,6 +880,7 @@ class BijoyKeyboardService : InputMethodService() {
             val upArrowBtn = createRoundedButton(
                 label = "▲ বড়",
                 bgColor = Color.parseColor("#2563EB"),
+                pressedBgColor = Color.parseColor("#3B82F6"),
                 txtColor = Color.WHITE,
                 textSp = 12f,
                 radiusDp = 9,
@@ -804,9 +929,10 @@ class BijoyKeyboardService : InputMethodService() {
                     val pasteItemBtn = createRoundedButton(
                         label = prefix + entry.text.replace("\n", " "),
                         bgColor = if (entry.pinned) Color.parseColor("#FEF3C7") else Color.WHITE,
+                        pressedBgColor = if (entry.pinned) Color.parseColor("#FDE68A") else Color.parseColor("#E5E7EB"),
                         txtColor = Color.parseColor("#111827"),
                         textSp = 11f,
-                        radiusDp = 7,
+                        radiusDp = 8,
                         padH = 5,
                         padV = 0
                     ).apply {
@@ -823,9 +949,10 @@ class BijoyKeyboardService : InputMethodService() {
                     val pinBtn = createRoundedButton(
                         label = if (entry.pinned) "📌" else "📍",
                         bgColor = if (entry.pinned) Color.parseColor("#F59E0B") else Color.parseColor("#E5E7EB"),
+                        pressedBgColor = if (entry.pinned) Color.parseColor("#FBBF24") else Color.parseColor("#D1D5DB"),
                         txtColor = Color.parseColor("#111827"),
                         textSp = 10f,
-                        radiusDp = 7,
+                        radiusDp = 8,
                         padH = 0,
                         padV = 0
                     ).apply {
@@ -846,9 +973,10 @@ class BijoyKeyboardService : InputMethodService() {
                     val delBtn = createRoundedButton(
                         label = "🗑",
                         bgColor = Color.parseColor("#DC2626"),
+                        pressedBgColor = Color.parseColor("#EF4444"),
                         txtColor = Color.WHITE,
                         textSp = 10f,
-                        radiusDp = 7,
+                        radiusDp = 8,
                         padH = 0,
                         padV = 0
                     ).apply {
@@ -875,12 +1003,20 @@ class BijoyKeyboardService : InputMethodService() {
         var downX = 0f
         var swipeSwitched = false
 
+        val drawable = createKeyStateDrawable(
+            normalBgColor = Color.WHITE,
+            pressedBgColor = Color.parseColor("#E5E7EB"),
+            radiusDp = 4
+        )
+        btn.background = drawable
+
         btn.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.x
                     swipeSwitched = false
                     v.isPressed = true
+                    drawable.setPressed(true)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -892,6 +1028,7 @@ class BijoyKeyboardService : InputMethodService() {
                 }
                 MotionEvent.ACTION_UP -> {
                     v.isPressed = false
+                    drawable.setPressed(false)
                     if (!swipeSwitched) {
                         resetBijoyComposer()
                         commitText(" ")
@@ -900,6 +1037,7 @@ class BijoyKeyboardService : InputMethodService() {
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
+                    drawable.setPressed(false)
                     true
                 }
                 else -> false
@@ -909,9 +1047,18 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun createRepeatingBackspaceButton(label: String, weight: Float): Button {
+        val normalBg = Color.parseColor("#9CA3AF")
+        val pressedBg = Color.parseColor("#B4BCC8")
         val btn = createKeyButton(label, weight, isSpecial = true, isActive = false, onClick = {})
         val handler = Handler(Looper.getMainLooper())
         var isHeld = false
+
+        val drawable = createKeyStateDrawable(
+            normalBgColor = normalBg,
+            pressedBgColor = pressedBg,
+            radiusDp = 4
+        )
+        btn.background = drawable
 
         val repeatRunnable = object : Runnable {
             override fun run() {
@@ -926,6 +1073,7 @@ class BijoyKeyboardService : InputMethodService() {
                 MotionEvent.ACTION_DOWN -> {
                     isHeld = true
                     v.isPressed = true
+                    drawable.setPressed(true)
                     handleBackspace()
                     handler.postDelayed(repeatRunnable, 360L)
                     true
@@ -933,6 +1081,7 @@ class BijoyKeyboardService : InputMethodService() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     isHeld = false
                     v.isPressed = false
+                    drawable.setPressed(false)
                     handler.removeCallbacks(repeatRunnable)
                     true
                 }
@@ -1165,6 +1314,7 @@ class BijoyKeyboardService : InputMethodService() {
         weight: Float,
         isSpecial: Boolean,
         isActive: Boolean = false,
+        isNumberRow: Boolean = false,
         onClick: () -> Unit
     ): Button {
         return Button(this).apply {
@@ -1175,18 +1325,27 @@ class BijoyKeyboardService : InputMethodService() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
 
-            val bgColor = when {
+            val normalBg = when {
                 isActive -> Color.parseColor("#16A34A")
                 isSpecial -> Color.parseColor("#9CA3AF")
+                isNumberRow -> Color.parseColor("#DCE2EA")
                 else -> Color.WHITE
+            }
+            val pressedBg = when {
+                isActive -> Color.parseColor("#22C55E")
+                isSpecial -> Color.parseColor("#B4BCC8")
+                isNumberRow -> Color.parseColor("#C7D0DC")
+                else -> Color.parseColor("#E8EEF6")
             }
             val txtColor = if (isActive) Color.WHITE else Color.parseColor("#111827")
 
-            background = GradientDrawable().apply {
-                setColor(bgColor)
-                cornerRadius = dp(4).toFloat()
-            }
             setTextColor(txtColor)
+            attachPressBlurFeedback(
+                view = this,
+                normalBgColor = normalBg,
+                pressedBgColor = pressedBg,
+                radiusDp = 4
+            )
 
             layoutParams = LinearLayout.LayoutParams(
                 0,
@@ -1208,6 +1367,8 @@ class BijoyKeyboardService : InputMethodService() {
         onShortTap: () -> Unit,
         onLongPress: () -> Unit
     ): Button {
+        val normalBg = if (isSpecial) Color.parseColor("#9CA3AF") else Color.WHITE
+        val pressedBg = if (isSpecial) Color.parseColor("#B4BCC8") else Color.parseColor("#E8EEF6")
         val btn = createKeyButton(label, weight, isSpecial, isActive = false, onClick = {})
         val handler = Handler(Looper.getMainLooper())
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
@@ -1220,38 +1381,44 @@ class BijoyKeyboardService : InputMethodService() {
             onLongPress()
         }
 
-        btn.setOnTouchListener { v, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    longPressTriggered = false
-                    startX = event.x
-                    startY = event.y
-                    v.isPressed = true
-                    handler.postDelayed(longPressRunnable, longPressDurationMs)
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (abs(event.x - startX) > touchSlop || abs(event.y - startY) > touchSlop) {
+        attachPressBlurFeedback(
+            view = btn,
+            normalBgColor = normalBg,
+            pressedBgColor = pressedBg,
+            radiusDp = 4,
+            extraTouchListener = { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        longPressTriggered = false
+                        startX = event.x
+                        startY = event.y
+                        v.isPressed = true
+                        handler.postDelayed(longPressRunnable, longPressDurationMs)
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (abs(event.x - startX) > touchSlop || abs(event.y - startY) > touchSlop) {
+                            handler.removeCallbacks(longPressRunnable)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
                         handler.removeCallbacks(longPressRunnable)
+                        v.isPressed = false
+                        if (!longPressTriggered) {
+                            onShortTap()
+                        }
+                        true
                     }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    handler.removeCallbacks(longPressRunnable)
-                    v.isPressed = false
-                    if (!longPressTriggered) {
-                        onShortTap()
+                    MotionEvent.ACTION_CANCEL -> {
+                        handler.removeCallbacks(longPressRunnable)
+                        v.isPressed = false
+                        true
                     }
-                    true
+                    else -> false
                 }
-                MotionEvent.ACTION_CANCEL -> {
-                    handler.removeCallbacks(longPressRunnable)
-                    v.isPressed = false
-                    true
-                }
-                else -> false
             }
-        }
+        )
         return btn
     }
 
