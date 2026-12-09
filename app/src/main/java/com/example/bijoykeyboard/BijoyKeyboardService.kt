@@ -32,6 +32,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.abs
@@ -278,7 +279,7 @@ class BijoyKeyboardService : InputMethodService() {
             elevation = dp(6).toFloat()
             val lp = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                dp(138)
+                dp(146)
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 setMargins(dp(10), dp(6), dp(10), dp(6))
@@ -532,7 +533,6 @@ class BijoyKeyboardService : InputMethodService() {
             row.removeAllViews()
         }
 
-        // ১ম সারি: সংখ্যা (একটু গাঢ় কালারে)
         val numbers = if (isBijoyMode) bnNumbers else enNumbers
         numbers.forEach { key ->
             rowNumbers.addView(createKeyButton(key, 1f, isSpecial = false, isNumberRow = true) {
@@ -735,7 +735,6 @@ class BijoyKeyboardService : InputMethodService() {
         card.visibility = View.VISIBLE
         card.removeAllViews()
 
-        // হেডলাইন রো: একটু বড় ফন্টে সামঞ্জস্যপূর্ণ হেডলাইন + সাদা বাটনে হালকা সবুজ 'f' + বন্ধ (✕)
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -750,7 +749,7 @@ class BijoyKeyboardService : InputMethodService() {
         val headlineTv = TextView(this).apply {
             text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉"
             maxLines = 1
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.2f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#111827"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.3f).apply {
@@ -863,7 +862,7 @@ class BijoyKeyboardService : InputMethodService() {
                 gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(42)
+                    dp(46)
                 )
             }
 
@@ -895,7 +894,7 @@ class BijoyKeyboardService : InputMethodService() {
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#111827"))
+                setTextColor(Color.parseColor("#F0FDF4"))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f)
             }
 
@@ -936,14 +935,33 @@ class BijoyKeyboardService : InputMethodService() {
                 }
                 card.addView(emptyTv)
             } else {
-                clipboardItems.take(2).forEach { entry ->
+                // সব হিস্ট্রি স্ক্রল করে দেখার জন্য ScrollView
+                val scrollView = ScrollView(this).apply {
+                    isVerticalScrollBarEnabled = true
+                    overScrollMode = View.OVER_SCROLL_ALWAYS
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        0,
+                        1f
+                    )
+                }
+
+                val listContainer = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                }
+
+                clipboardItems.forEach { entry ->
                     val rowBox = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
-                            dp(24)
+                            dp(25)
                         ).apply {
-                            bottomMargin = dp(2)
+                            bottomMargin = dp(3)
                         }
                     }
 
@@ -1013,8 +1031,11 @@ class BijoyKeyboardService : InputMethodService() {
                     rowBox.addView(pasteItemBtn)
                     rowBox.addView(pinBtn)
                     rowBox.addView(delBtn)
-                    card.addView(rowBox)
+                    listContainer.addView(rowBox)
                 }
+
+                scrollView.addView(listContainer)
+                card.addView(scrollView)
             }
         }
     }
