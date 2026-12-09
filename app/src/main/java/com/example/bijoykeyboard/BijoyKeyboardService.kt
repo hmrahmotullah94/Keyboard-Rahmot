@@ -17,7 +17,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.abs
@@ -150,7 +149,6 @@ class BijoyKeyboardService : InputMethodService() {
     private val bnShiftRow2 = listOf("র্", "ূ", "ী", "অ", "।", "ভ", "খ", "থ", "ধ")
     private val bnShiftRow3 = listOf("্য", "ৗ", "ৈ", "ল", "ণ", "ষ", "শ")
 
-    // সাংকেতিক চিহ্ন লেআউট সারিগুলো
     private val symRow1 = listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
     private val symRow2 = listOf("-", "_", "=", "+", "[", "]", "{", "}", ";", ":")
     private val symRow3 = listOf("'", "\"", "/", "?", "<", ">", "~")
@@ -170,7 +168,7 @@ class BijoyKeyboardService : InputMethodService() {
             setPadding(dp(6), dp(4), dp(6), dp(4))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(150)
+                dp(88)
             ).apply {
                 topMargin = dp(4)
             }
@@ -318,8 +316,8 @@ class BijoyKeyboardService : InputMethodService() {
                 })
             }
 
-            row3.addView(createKeyButton("কখগ", 1.25f, isSpecial = true, isActive = true) {
-                isSymbolMode = false
+            row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn) {
+                isShiftOn = !isShiftOn
                 renderKeyboard()
             })
             symRow3.forEach { key ->
@@ -432,19 +430,18 @@ class BijoyKeyboardService : InputMethodService() {
             row3.addView(createRepeatingBackspaceButton("⌫", 1.25f))
         }
 
-        // ৫ম সারি (নিচের সারি): বাম কোণায় Ctrl -> সাংকেতিক চিহ্নের বাটন (?123) -> সবসময় কমা (,) -> স্পেসবার -> । -> Enter
+        // ৫ম সারি (নিচের সারি): বাম কোণায় Ctrl -> সাংকেতিক চিহ্নের বাটন (?123) -> সবসময় কমা (,) -> স্পেসবার (ডানে/বামে সোয়াইপ করলে ভাষা বদলায়) -> । -> ↵
         row4.addView(createKeyButton("Ctrl", 1.15f, isSpecial = true, isActive = isCtrlOn) {
             isCtrlOn = !isCtrlOn
             renderKeyboard()
         })
 
-        val symBtnLabel = if (isSymbolMode) "abc" else "?123"
+        val symBtnLabel = if (isSymbolMode) "কখগ" else "?123"
         row4.addView(createKeyButton(symBtnLabel, 1.15f, isSpecial = true, isActive = isSymbolMode) {
             isSymbolMode = !isSymbolMode
             renderKeyboard()
         })
 
-        // স্পেসবারের বামে সর্বদা কমা (,) বাটন
         row4.addView(createKeyButton(",", 0.9f, isSpecial = true) {
             resetBijoyComposer()
             commitText(",")
@@ -553,7 +550,7 @@ class BijoyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(30)
+                dp(28)
             ).apply {
                 bottomMargin = dp(4)
             }
@@ -572,7 +569,6 @@ class BijoyKeyboardService : InputMethodService() {
             }
             setOnClickListener {
                 activeSettingsTab = "clipboard"
-                syncSystemClipboard()
                 renderSettingsPanel()
             }
         }
@@ -628,74 +624,62 @@ class BijoyKeyboardService : InputMethodService() {
             }
             panel.addView(sizeRow)
         } else {
-            syncSystemClipboard()
-            val scroll = ScrollView(this).apply {
+            val latestClip = clipboardHistory.firstOrNull()
+            val actionRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(76)
+                    dp(34)
                 )
             }
-            val listBox = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-            }
 
-            if (clipboardHistory.isEmpty()) {
-                val emptyTv = TextView(this).apply {
-                    text = "ক্লিপবোর্ড খালি। C চেপে কপি বা V ধরে পেস্ট করুন।"
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                    setTextColor(Color.parseColor("#374151"))
-                    setPadding(dp(2), dp(4), dp(2), dp(4))
+            val pasteClipBtn = Button(this).apply {
+                text = if (!latestClip.isNullOrEmpty()) "পেস্ট: ${latestClip.take(18)}" else "ক্লিপবোর্ড খালি"
+                maxLines = 1
+                isAllCaps = false
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setBackgroundColor(Color.WHITE)
+                setTextColor(Color.parseColor("#111827"))
+                setPadding(dp(6), 0, dp(6), 0)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3f).apply {
+                    rightMargin = dp(3)
                 }
-                listBox.addView(emptyTv)
-            } else {
-                clipboardHistory.forEach { clipText ->
-                    val itemBtn = Button(this).apply {
-                        text = clipText.replace("\n", " ")
-                        maxLines = 1
-                        isAllCaps = false
-                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                        setBackgroundColor(Color.WHITE)
-                        setTextColor(Color.parseColor("#111827"))
-                        setPadding(dp(6), dp(2), dp(6), dp(2))
-                        layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            dp(28)
-                        ).apply {
-                            bottomMargin = dp(2)
-                        }
-                        setOnClickListener {
-                            commitText(clipText)
-                        }
+                setOnClickListener {
+                    if (!latestClip.isNullOrEmpty()) {
+                        commitText(latestClip)
+                    } else {
+                        performPaste()
                     }
-                    listBox.addView(itemBtn)
                 }
             }
-
-            scroll.addView(listBox)
-            panel.addView(scroll)
 
             val clearBtn = Button(this).apply {
-                text = "ক্লিপবোর্ড মুছুন"
+                text = "মুছুন"
                 isAllCaps = false
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 setBackgroundColor(Color.parseColor("#DC2626"))
                 setTextColor(Color.WHITE)
                 setPadding(0, 0, 0, 0)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(26)
-                ).apply {
-                    topMargin = dp(2)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    leftMargin = dp(3)
                 }
                 setOnClickListener {
                     clipboardHistory.clear()
-                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("", ""))
                     renderSettingsPanel()
                 }
             }
-            panel.addView(clearBtn)
+
+            actionRow.addView(pasteClipBtn)
+            actionRow.addView(clearBtn)
+            panel.addView(actionRow)
+
+            val infoTv = TextView(this).apply {
+                text = "C = কপি | X ধরে রাখলে = কাট | V ধরে রাখলে = পেস্ট"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                setTextColor(Color.parseColor("#374151"))
+                setPadding(dp(2), dp(2), dp(2), 0)
+            }
+            panel.addView(infoTv)
         }
     }
 
@@ -762,9 +746,6 @@ class BijoyKeyboardService : InputMethodService() {
         clipboardHistory.add(0, text)
         if (clipboardHistory.size > 20) {
             clipboardHistory.removeAt(clipboardHistory.lastIndex)
-        }
-        if (isSettingsOpen && activeSettingsTab == "clipboard") {
-            renderSettingsPanel()
         }
     }
 
