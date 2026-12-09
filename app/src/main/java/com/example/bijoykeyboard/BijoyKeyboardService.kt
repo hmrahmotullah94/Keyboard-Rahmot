@@ -276,6 +276,7 @@ class BijoyKeyboardService : InputMethodService() {
     private var isShiftOn = false
     private var isShiftLocked = false
     private var lastShiftTapTimeMs = 0L
+    private var lastPhysicalShiftPressTimeMs = 0L
     private var isCtrlOn = false
     private var isAltOn = false
 
@@ -342,7 +343,7 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_SPACE to (' ' to " ")
     )
 
-    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং
+    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং (সংখ্যায় Shift চাপলে ওপরের চিহ্ন/চন্দ্রবিন্দু উঠবে)
     private val physicalShiftMap: Map<Int, Pair<Char, String>> = mapOf(
         KeyEvent.KEYCODE_Q to ('Q' to "ং"),
         KeyEvent.KEYCODE_W to ('W' to "য়"),
@@ -374,16 +375,16 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_N to ('N' to "ষ"),
         KeyEvent.KEYCODE_M to ('M' to "শ"),
 
-        KeyEvent.KEYCODE_1 to ('1' to "১"),
-        KeyEvent.KEYCODE_2 to ('2' to "২"),
-        KeyEvent.KEYCODE_3 to ('3' to "৩"),
-        KeyEvent.KEYCODE_4 to ('4' to "৪"),
-        KeyEvent.KEYCODE_5 to ('5' to "৫"),
-        KeyEvent.KEYCODE_6 to ('6' to "৬"),
-        KeyEvent.KEYCODE_7 to ('7' to "৭"),
-        KeyEvent.KEYCODE_8 to ('8' to "৮"),
-        KeyEvent.KEYCODE_9 to ('9' to "৯"),
-        KeyEvent.KEYCODE_0 to ('0' to "০")
+        KeyEvent.KEYCODE_1 to ('!' to "!"),
+        KeyEvent.KEYCODE_2 to ('@' to "@"),
+        KeyEvent.KEYCODE_3 to ('#' to "#"),
+        KeyEvent.KEYCODE_4 to ('$' to "$"),
+        KeyEvent.KEYCODE_5 to ('%' to "%"),
+        KeyEvent.KEYCODE_6 to ('^' to "^"),
+        KeyEvent.KEYCODE_7 to ('&' to "ঁ"),
+        KeyEvent.KEYCODE_8 to ('*' to "*"),
+        KeyEvent.KEYCODE_9 to ('(' to "("),
+        KeyEvent.KEYCODE_0 to (')' to ")")
     )
 
     private var keyboardContainerView: View? = null
@@ -492,6 +493,7 @@ class BijoyKeyboardService : InputMethodService() {
         isShiftLocked = true
         isShiftOn = true
         lastShiftTapTimeMs = 0L
+        lastPhysicalShiftPressTimeMs = 0L
         renderKeyboard()
         Toast.makeText(this, "Shift Lock চালু", Toast.LENGTH_SHORT).show()
     }
@@ -922,6 +924,24 @@ class BijoyKeyboardService : InputMethodService() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
+
+        // ফিজিক্যাল শিফট কি (ডাবল-ট্যাপে আপার কেস/শিফট লক এবং লক অবস্থায় একবার চাপলে আনলক)
+        if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
+            if (event.repeatCount == 0) {
+                val now = SystemClock.uptimeMillis()
+                if (isShiftLocked) {
+                    isShiftLocked = false
+                    isShiftOn = false
+                    lastPhysicalShiftPressTimeMs = 0L
+                    renderKeyboard()
+                } else if (lastPhysicalShiftPressTimeMs > 0L && (now - lastPhysicalShiftPressTimeMs) <= 450L) {
+                    activateShiftLock()
+                } else {
+                    lastPhysicalShiftPressTimeMs = now
+                }
+            }
+            return super.onKeyDown(keyCode, event)
+        }
 
         val ctrlActive = event.isCtrlPressed || isCtrlOn
         val altActive = event.isAltPressed || isAltOn
