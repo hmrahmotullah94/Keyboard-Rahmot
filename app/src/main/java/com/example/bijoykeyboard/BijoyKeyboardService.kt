@@ -267,7 +267,7 @@ class BijoyKeyboardService : InputMethodService() {
         }
         rootFrame.addView(inflated)
 
-        // ন্যারো ও লম্বা (উঁচু) ক্লিপবোর্ড ডায়ালগ বক্স + সোয়াইপ করে সরানোর সুবিধা
+        // ন্যারো (274dp) ও লম্বা/উঁচু (242dp) ক্লিপবোর্ড ডায়ালগ বক্স + সোয়াইপ করে সরানোর সুবিধা
         floatingSettingsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -279,16 +279,16 @@ class BijoyKeyboardService : InputMethodService() {
             }
             elevation = dp(8).toFloat()
             val lp = FrameLayout.LayoutParams(
-                dp(278),
-                dp(240)
+                dp(274),
+                dp(242)
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                setMargins(dp(16), dp(2), dp(16), dp(2))
+                setMargins(dp(18), dp(2), dp(18), dp(2))
             }
             layoutParams = lp
 
             var startX = 0f
-            val swipeCloseThreshold = dp(64).toFloat()
+            val swipeCloseThreshold = dp(60).toFloat()
             setOnTouchListener { v, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
@@ -787,7 +787,7 @@ class BijoyKeyboardService : InputMethodService() {
         val headlineTv = TextView(this).apply {
             text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉"
             maxLines = 1
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#111827"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.1f).apply {
@@ -795,22 +795,23 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        val lightGreen = Color.parseColor("#22C55E")
+        // অরিজিনাল ফেসবুক সবুজ শেড (#25A244) সহ বোল্ড 'f'
+        val fbGreen = Color.parseColor("#25A244")
         val fbSpannable = SpannableString("f").apply {
-            setSpan(ForegroundColorSpan(lightGreen), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(fbGreen), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             setSpan(URLSpan(facebookUrl), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         val circleSize = dp(25)
         val fbCircleBtn = createRoundedButton(
             label = fbSpannable,
             bgColor = Color.WHITE,
-            pressedBgColor = Color.parseColor("#F0FDF4"),
-            txtColor = lightGreen,
-            textSp = 14.5f,
+            pressedBgColor = Color.parseColor("#ECFDF5"),
+            txtColor = fbGreen,
+            textSp = 15f,
             radiusDp = 999,
             padH = 0,
             padV = 0,
-            strokeColor = Color.parseColor("#86EFAC"),
+            strokeColor = Color.parseColor("#A7F3D0"),
             strokeWidthDp = 1
         ).apply {
             layoutParams = LinearLayout.LayoutParams(circleSize, circleSize).apply {
@@ -933,7 +934,7 @@ class BijoyKeyboardService : InputMethodService() {
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#3B82F6"))
+                setTextColor(Color.parseColor("#111827"))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f)
             }
 
