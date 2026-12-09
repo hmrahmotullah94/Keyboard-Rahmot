@@ -20,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import kotlin.math.abs
 
 class BijoyKeyboardService : InputMethodService() {
 
@@ -163,7 +164,6 @@ class BijoyKeyboardService : InputMethodService() {
 
         keysContainer = (rowNumbers.parent as? LinearLayout) ?: LinearLayout(this)
 
-        // ডান পাশে সেটিংস ও ক্লিপবোর্ড প্যানেল যুক্ত করা
         settingsPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -184,7 +184,6 @@ class BijoyKeyboardService : InputMethodService() {
             )
             outer.addView(settingsPanel)
         } else if (keysContainer.orientation == LinearLayout.VERTICAL) {
-            // fallback wrapper যদি layout_root সরাসরি vertical LinearLayout হয়
             val parentGroup = keysContainer.parent as? android.view.ViewGroup
             if (parentGroup != null) {
                 val idx = parentGroup.indexOfChild(keysContainer)
@@ -237,15 +236,12 @@ class BijoyKeyboardService : InputMethodService() {
         val ctrlActive = event.isCtrlPressed || isCtrlOn
 
         if (ctrlActive && keyCode == KeyEvent.KEYCODE_SPACE) {
-            isBijoyMode = !isBijoyMode
+            toggleLanguageMode()
             isShiftOn = false
             isCtrlOn = false
-            resetBijoyComposer()
-            renderKeyboard()
             return true
         }
 
-        // Ctrl + C / V / X ফিজিক্যাল শর্টকাট
         if (ctrlActive) {
             when (keyCode) {
                 KeyEvent.KEYCODE_C -> {
@@ -316,6 +312,14 @@ class BijoyKeyboardService : InputMethodService() {
         return super.onKeyUp(keyCode, event)
     }
 
+    private fun toggleLanguageMode() {
+        isBijoyMode = !isBijoyMode
+        resetBijoyComposer()
+        renderKeyboard()
+        val modeMsg = if (isBijoyMode) "বিজয় বাংলা" else "English"
+        Toast.makeText(this, modeMsg, Toast.LENGTH_SHORT).show()
+    }
+
     private fun renderKeyboard() {
         applyRowHeights()
 
@@ -325,6 +329,7 @@ class BijoyKeyboardService : InputMethodService() {
         row3.removeAllViews()
         row4.removeAllViews()
 
+        // ১ম সারি: সংখ্যা
         val numbers = if (isBijoyMode) bnNumbers else enNumbers
         numbers.forEach { key ->
             rowNumbers.addView(createKeyButton(key, 1f, isSpecial = false) {
@@ -332,6 +337,7 @@ class BijoyKeyboardService : InputMethodService() {
             })
         }
 
+        // ২য় সারি: Q-P
         val keys1 = when {
             !isBijoyMode -> if (isShiftOn) enRow1.map { it.uppercase() } else enRow1
             isShiftOn -> bnShiftRow1
@@ -343,6 +349,12 @@ class BijoyKeyboardService : InputMethodService() {
                 autoDisableShift()
             })
         }
+
+        // ৩য় সারি: বাম পাশে ⚙ (সেটিংস), মাঝখানে A-L, ডান পাশে খণ্ড ত ('ৎ')
+        row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen) {
+            isSettingsOpen = !isSettingsOpen
+            renderKeyboard()
+        })
 
         val keys2 = when {
             !isBijoyMode -> if (isShiftOn) enRow2.map { it.uppercase() } else enRow2
@@ -356,20 +368,20 @@ class BijoyKeyboardService : InputMethodService() {
             })
         }
 
-        // সাইডে খণ্ড ত ('ৎ') বাটন (বিজয় মোডে) এবং সেটিংস বাটন
         if (isBijoyMode) {
             val khondoLabel = if (isShiftOn) "ঃ" else "ৎ"
-            row2.addView(createKeyButton(khondoLabel, 0.9f, isSpecial = true) {
+            row2.addView(createKeyButton(khondoLabel, 0.95f, isSpecial = true) {
                 handleOnScreenKey(khondoLabel)
                 autoDisableShift()
             })
         }
-        row2.addView(createKeyButton("⚙", 0.9f, isSpecial = true, isActive = isSettingsOpen) {
-            isSettingsOpen = !isSettingsOpen
+
+        // ৪র্থ সারি: বাম পাশে ⇧ (Shift), মাঝখানে Z-M (C=Copy, V লং-প্রেস=Paste, X লং-প্রেস=Cut), ডান পাশে ⌫ (লং-প্রেস করে একটানা মোছা)
+        row3.addView(createKeyButton("⇧", 1.2f, isSpecial = true, isActive = isShiftOn) {
+            isShiftOn = !isShiftOn
             renderKeyboard()
         })
 
-        // ৩য় সারি: Z, X (লং-প্রেস = Cut), C (ট্যাপ = Copy), V (লং-প্রেস = Paste) ইত্যাদি + ডান পাশে নিচে Shift, Ctrl, Backspace
         val keys3 = when {
             !isBijoyMode -> if (isShiftOn) enRow3.map { it.uppercase() } else enRow3
             isShiftOn -> bnShiftRow3
@@ -425,53 +437,101 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
 
-        val shiftLabel = if (isShiftOn) "⇧" else "⇧"
-        row3.addView(createKeyButton(shiftLabel, 1.15f, isSpecial = true, isActive = isShiftOn) {
-            isShiftOn = !isShiftOn
-            renderKeyboard()
-        })
+        row3.addView(createRepeatingBackspaceButton("⌫", 1.25f))
 
-        row3.addView(createKeyButton("Ctrl", 1.1f, isSpecial = true, isActive = isCtrlOn) {
+        // ৫ম সারি (নিচের সারি): একদম বাম কর্নারে Ctrl, স্পেসবার (ডানে-বামে সোয়াইপ করলে ভাষা বদলাবে), বিসর্গ বাটন নেই, ডান পাশে ↵ (Enter)
+        row4.addView(createKeyButton("Ctrl", 1.25f, isSpecial = true, isActive = isCtrlOn) {
             isCtrlOn = !isCtrlOn
             renderKeyboard()
         })
 
-        row3.addView(createKeyButton("⌫", 1.25f, isSpecial = true) {
-            handleBackspace()
-        })
-
-        // ৪র্থ সারি (নিচের সারি): ভাষা, বিরামচিহ্ন, স্পেস, ডান পাশে এন্টার
-        val langLabel = if (isBijoyMode) "EN" else "বিজয়"
-        row4.addView(createKeyButton(langLabel, 1.4f, isSpecial = true, isActive = true) {
-            isBijoyMode = !isBijoyMode
-            isShiftOn = false
-            isCtrlOn = false
-            resetBijoyComposer()
-            renderKeyboard()
-        })
-
-        val leftSymbol = if (isBijoyMode) "ঃ" else ","
-        row4.addView(createKeyButton(leftSymbol, 0.95f, isSpecial = true) {
-            handleOnScreenKey(leftSymbol)
-        })
-
-        val spaceLabel = if (isBijoyMode) "বিজয় বাংলা (Space)" else "English (Space)"
-        row4.addView(createKeyButton(spaceLabel, 3.8f, isSpecial = false) {
-            resetBijoyComposer()
-            commitText(" ")
-        })
+        val spaceLabel = if (isBijoyMode) "বিজয় বাংলা ⇄ (Swipe)" else "English ⇄ (Swipe)"
+        row4.addView(createSwipeSpaceButton(spaceLabel, 5.2f))
 
         val rightSymbol = if (isBijoyMode) "।" else "."
         row4.addView(createKeyButton(rightSymbol, 0.95f, isSpecial = true) {
             handleOnScreenKey(rightSymbol)
         })
 
-        row4.addView(createKeyButton("↵", 1.45f, isSpecial = true) {
+        row4.addView(createKeyButton("↵", 1.4f, isSpecial = true) {
             resetBijoyComposer()
             handleEnter()
         })
 
         renderSettingsPanel()
+    }
+
+    private fun createSwipeSpaceButton(label: String, weight: Float): Button {
+        val btn = createKeyButton(label, weight, isSpecial = false, isActive = false, onClick = {})
+        val swipeThreshold = dp(36).toFloat()
+        var downX = 0f
+        var swipeSwitched = false
+
+        btn.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    swipeSwitched = false
+                    v.isPressed = true
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!swipeSwitched && abs(event.x - downX) >= swipeThreshold) {
+                        swipeSwitched = true
+                        toggleLanguageMode()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    if (!swipeSwitched) {
+                        resetBijoyComposer()
+                        commitText(" ")
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    true
+                }
+                else -> false
+            }
+        }
+        return btn
+    }
+
+    private fun createRepeatingBackspaceButton(label: String, weight: Float): Button {
+        val btn = createKeyButton(label, weight, isSpecial = true, isActive = false, onClick = {})
+        val handler = Handler(Looper.getMainLooper())
+        var isHeld = false
+
+        val repeatRunnable = object : Runnable {
+            override fun run() {
+                if (!isHeld) return
+                handleBackspace()
+                handler.postDelayed(this, 65L)
+            }
+        }
+
+        btn.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    isHeld = true
+                    v.isPressed = true
+                    handleBackspace()
+                    handler.postDelayed(repeatRunnable, 360L)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isHeld = false
+                    v.isPressed = false
+                    handler.removeCallbacks(repeatRunnable)
+                    true
+                }
+                else -> false
+            }
+        }
+        return btn
     }
 
     private fun renderSettingsPanel() {
@@ -484,7 +544,6 @@ class BijoyKeyboardService : InputMethodService() {
         settingsPanel.visibility = View.VISIBLE
         settingsPanel.removeAllViews()
 
-        // ট্যাব বার: ক্লিপবোর্ড ও কিবোর্ড সাইজ
         val tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -756,12 +815,12 @@ class BijoyKeyboardService : InputMethodService() {
         }
     }
 
+    // কার্সার সরে যাওয়া বা শব্দ ভেঙে যাওয়া রোধ করতে শুধু প্রয়োজনীয় অংশই আপডেট করা হয়েছে
     private fun processBijoyKey(rawChar: Char, defaultMapped: String): Boolean {
         val ic = currentInputConnection ?: return false
         var mapped = defaultMapped
 
-        val beforeFull = ic.getTextBeforeCursor(32, 0)?.toString() ?: ""
-        val afterFull = ic.getTextAfterCursor(32, 0)?.toString() ?: ""
+        val before = ic.getTextBeforeCursor(8, 0)?.toString() ?: ""
 
         if (rawChar == 'g') {
             gPressed = true
@@ -786,7 +845,7 @@ class BijoyKeyboardService : InputMethodService() {
             gPressed = false
             if (sworoborno.isNotEmpty()) {
                 pendingKar = ""
-                replaceBeforeAndAfter(ic, beforeFull, afterFull, beforeFull + sworoborno)
+                commitText(sworoborno)
                 return true
             } else {
                 mapped = virama + mapped
@@ -799,60 +858,53 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         if (rawChar == 'A') {
-            if (beforeFull.isNotEmpty()) {
-                val lastChar = beforeFull.last().toString()
-                val restText = beforeFull.dropLast(1)
-                val nextBefore = if (lastChar in postKarsAndModifiers && restText.isNotEmpty()) {
-                    val targetChar = restText.last().toString()
-                    restText.dropLast(1) + "র্" + targetChar + lastChar
+            if (before.isNotEmpty()) {
+                val lastChar = before.last().toString()
+                val rest = before.dropLast(1)
+                if (lastChar in postKarsAndModifiers && rest.isNotEmpty()) {
+                    val targetChar = rest.last().toString()
+                    ic.deleteSurroundingText(2, 0)
+                    commitText("র্" + targetChar + lastChar)
                 } else {
-                    restText + "র্" + lastChar
+                    ic.deleteSurroundingText(1, 0)
+                    commitText("র্" + lastChar)
                 }
-                replaceBeforeAndAfter(ic, beforeFull, afterFull, nextBefore)
             }
             return true
         }
 
         if (pendingKar.isNotEmpty()) {
-            val nextBefore = beforeFull + mapped + pendingKar
+            val kar = pendingKar
             pendingKar = ""
-            replaceBeforeAndAfter(ic, beforeFull, afterFull, nextBefore)
+            commitText(mapped + kar)
             return true
         }
 
         if (mapped.startsWith(virama)) {
-            val lastChar = if (beforeFull.isNotEmpty()) beforeFull.last().toString() else ""
-            val nextBefore = if (lastChar in setOf("ে", "ি", "ৈ", "ৗ", "ো", "ৌ")) {
-                beforeFull.dropLast(1) + mapped + lastChar
+            val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
+            if (lastChar in setOf("ে", "ি", "ৈ", "ৗ", "ো", "ৌ")) {
+                ic.deleteSurroundingText(1, 0)
+                commitText(mapped + lastChar)
             } else {
-                beforeFull + mapped
+                commitText(mapped)
             }
-            replaceBeforeAndAfter(ic, beforeFull, afterFull, nextBefore)
             return true
         }
 
-        val lastChar = if (beforeFull.isNotEmpty()) beforeFull.last().toString() else ""
-        val nextBefore = when {
-            lastChar == "ে" && mapped == "া" -> beforeFull.dropLast(1) + "ো"
-            lastChar == "ে" && mapped == "ৗ" -> beforeFull.dropLast(1) + "ৌ"
-            else -> beforeFull + mapped
+        val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
+        if (lastChar == "ে" && mapped == "া") {
+            ic.deleteSurroundingText(1, 0)
+            commitText("ো")
+            return true
+        }
+        if (lastChar == "ে" && mapped == "ৗ") {
+            ic.deleteSurroundingText(1, 0)
+            commitText("ৌ")
+            return true
         }
 
-        replaceBeforeAndAfter(ic, beforeFull, afterFull, nextBefore)
+        commitText(mapped)
         return true
-    }
-
-    private fun replaceBeforeAndAfter(
-        ic: android.view.inputmethod.InputConnection,
-        before: String,
-        after: String,
-        newBefore: String
-    ) {
-        ic.beginBatchEdit()
-        ic.deleteSurroundingText(before.length, after.length)
-        ic.commitText(newBefore + after, 1)
-        ic.setSelection(newBefore.length, newBefore.length)
-        ic.endBatchEdit()
     }
 
     private fun resetBijoyComposer() {
@@ -931,7 +983,7 @@ class BijoyKeyboardService : InputMethodService() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (Math.abs(event.x - startX) > touchSlop || Math.abs(event.y - startY) > touchSlop) {
+                    if (abs(event.x - startX) > touchSlop || abs(event.y - startY) > touchSlop) {
                         handler.removeCallbacks(longPressRunnable)
                     }
                     true
