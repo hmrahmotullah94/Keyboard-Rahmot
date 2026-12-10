@@ -17,9 +17,11 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -32,6 +34,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -278,6 +281,12 @@ class BijoyKeyboardService : InputMethodService() {
         quickToastView?.visibility = View.GONE
     }
 
+    private var windowManager: WindowManager? = null
+    private var floatingCountWindowView: LinearLayout? = null
+    private var floatingCountParams: WindowManager.LayoutParams? = null
+    private var floatingCountContentTv: TextView? = null
+    private var isFloatingCountOpen = false
+
     private var isBijoyMode = true
     private var isSymbolMode = false
     private var isShiftOn = false
@@ -467,6 +476,7 @@ class BijoyKeyboardService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboardManager?.addPrimaryClipChangedListener(clipListener)
     }
@@ -474,12 +484,15 @@ class BijoyKeyboardService : InputMethodService() {
     override fun onDestroy() {
         mainHandler.removeCallbacks(hideQuickToastRunnable)
         clipboardManager?.removePrimaryClipChangedListener(clipListener)
+        dismissFloatingCountWindow()
         super.onDestroy()
     }
 
     override fun onEvaluateInputViewShown(): Boolean {
         super.onEvaluateInputViewShown()
         if (isPhysicalKeyboardActive()) {
+            isSettingsOpen = false
+            floatingSettingsCard?.visibility = View.GONE
             return false
         }
         return true
@@ -493,6 +506,9 @@ class BijoyKeyboardService : InputMethodService() {
             if (isSettingsOpen) {
                 renderFloatingSettings()
             }
+            if (isFloatingCountOpen) {
+                updateFloatingCountText()
+            }
         }
     }
 
@@ -504,6 +520,9 @@ class BijoyKeyboardService : InputMethodService() {
             renderKeyboard()
             if (isSettingsOpen) {
                 renderFloatingSettings()
+            }
+            if (isFloatingCountOpen) {
+                updateFloatingCountText()
             }
         }
     }
@@ -576,27 +595,271 @@ class BijoyKeyboardService : InputMethodService() {
         keyHoverShadowCard = hoverCard
         rootFrame.addView(hoverCard)
 
-        floatingSettingsCard = LinearLayout(this).apply {
+        val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             setPadding(dp(8), dp(7), dp(8), dp(7))
             background = buildDialogCardDrawable()
             elevation = dp(16).toFloat()
             translationZ = dp(16).toFloat()
-            val lp = FrameLayout.LayoutParams(
-                dp(300),
-                dp(236)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
             ).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                setMargins(dp(12), dp(4), dp(12), dp(4))
+                setMargins(dp(6), dp(4), dp(6), dp(4))
             }
-            layoutParams = lp
         }
-
-        rootFrame.addView(floatingSettingsCard)
+        floatingSettingsCard = card
         ensureSettingsCardBuilt()
+        rootFrame.addView(card)
+
         renderKeyboard()
         return rootFrame
+    }
+
+    private fun canDrawOverlays(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
+    }
+
+    private fun buildCountSummaryText(): String {
+        val ic = currentInputConnection
+        val selectedText = ic?.getSelectedText(0)?.toString()
+        val beforeText = ic?.getTextBeforeCursor(5000, 0)?.toString() ?: ""
+        val afterText = ic?.getTextAfterCursor(5000, 0)?.toString() ?: ""
+        val inputCombined = beforeText + afterText
+
+        val textToCount: String
+        val sourceLabel: String
+        if (!selectedText.isNullOrEmpty()) {
+            textToCount = selectedText
+            sourceLabel = "সিলেক্টেড টেক্সট"
+        } else if (inputCombined.isNotEmpty()) {
+            textToCount = inputCombined
+            sourceLabel = "সম্পূর্ণ ইনপুট"
+        } else {
+            val fallbackClip = clipboardItems.firstOrNull()?.text ?: ""
+            textToCount = fallbackClip
+            sourceLabel = if (fallbackClip.isNotEmpty()) "সর্বশেষ ক্লিপ" else "ইনপুট খালি"
+        }
+
+        val totalChars = textToCount.length
+        val noSpaceChars = countNonWhitespaceFast(textToCount)
+        val wordCount = countWordsFast(textToCount)
+
+        return "কাউন্ট ($sourceLabel)\n\n" +
+            "শব্দ (Words): $wordCount\n" +
+            "অক্ষর (Chars): $totalChars\n" +
+            "স্পেস ছাড়া: $noSpaceChars\n\n" +
+            "শর্টকাট: Alt + C"
+    }
+
+    private fun updateFloatingCountText() {
+        floatingCountContentTv?.apply {
+            text = buildCountSummaryText()
+            setTextColor(currentTheme.dialogText)
+        }
+        floatingCountWindowView?.background = buildDialogCardDrawable()
+    }
+
+    private fun dismissFloatingCountWindow() {
+        val wm = windowManager
+        val view = floatingCountWindowView
+        if (wm != null && view != null && view.isAttachedToWindow) {
+            try {
+                wm.removeView(view)
+            } catch (_: Exception) {
+            }
+        }
+        floatingCountWindowView = null
+        floatingCountParams = null
+        floatingCountContentTv = null
+        isFloatingCountOpen = false
+    }
+
+    private fun showFloatingCountDialog() {
+        if (isFloatingCountOpen && floatingCountWindowView?.isAttachedToWindow == true) {
+            updateFloatingCountText()
+            return
+        }
+
+        if (canDrawOverlays()) {
+            val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+            if (wm != null) {
+                dismissFloatingCountWindow()
+
+                val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WindowManager.LayoutParams.TYPE_PHONE
+                }
+
+                val params = WindowManager.LayoutParams(
+                    dp(280),
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    overlayType,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    y = dp(72)
+                }
+
+                val box = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    background = buildDialogCardDrawable()
+                    elevation = dp(20).toFloat()
+                }
+
+                val header = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(28)
+                    ).apply {
+                        bottomMargin = dp(6)
+                    }
+                }
+
+                val titleTv = TextView(this).apply {
+                    text = "ফ্লোটিং কাউন্ট (Alt + C)"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(currentTheme.dialogText)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+
+                val refreshBtn = createRoundedButton(
+                    label = "↻",
+                    bgColor = currentTheme.specialKeyNormal,
+                    pressedBgColor = currentTheme.specialKeyPressed,
+                    txtColor = currentTheme.dialogText,
+                    textSp = 11f,
+                    radiusDp = 7,
+                    padH = 4,
+                    padV = 0
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(30), dp(26)).apply {
+                        rightMargin = dp(4)
+                    }
+                    setOnClickListener { updateFloatingCountText() }
+                }
+
+                val closeBtn = createRoundedButton(
+                    label = "✕",
+                    bgColor = Color.parseColor("#DC2626"),
+                    pressedBgColor = Color.parseColor("#EF4444"),
+                    txtColor = Color.WHITE,
+                    textSp = 11f,
+                    radiusDp = 7,
+                    padH = 4,
+                    padV = 0
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(30), dp(26))
+                    setOnClickListener { dismissFloatingCountWindow() }
+                }
+
+                header.addView(titleTv)
+                header.addView(refreshBtn)
+                header.addView(closeBtn)
+
+                val bodyBox = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    background = GradientDrawable().apply {
+                        setColor(currentTheme.dialogSurface)
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), currentTheme.dialogBorder)
+                    }
+                }
+
+                val contentTv = TextView(this).apply {
+                    text = buildCountSummaryText()
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(currentTheme.dialogText)
+                }
+                floatingCountContentTv = contentTv
+                bodyBox.addView(contentTv)
+
+                var touchStartX = 0f
+                var touchStartY = 0f
+                var winStartX = 0
+                var winStartY = 0
+
+                val dragListener = View.OnTouchListener { _, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            touchStartX = event.rawX
+                            touchStartY = event.rawY
+                            winStartX = params.x
+                            winStartY = params.y
+                            true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            params.x = winStartX + (event.rawX - touchStartX).toInt()
+                            params.y = (winStartY + (event.rawY - touchStartY).toInt()).coerceAtLeast(dp(8))
+                            if (box.isAttachedToWindow) {
+                                wm.updateViewLayout(box, params)
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                header.setOnTouchListener(dragListener)
+
+                box.addView(header)
+                box.addView(bodyBox)
+
+                try {
+                    wm.addView(box, params)
+                    floatingCountWindowView = box
+                    floatingCountParams = params
+                    isFloatingCountOpen = true
+                    return
+                } catch (_: Exception) {
+                }
+            }
+        } else {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(intent)
+                showQuickToast("ফ্লোটিং ডায়ালগের জন্য Overlay অনুমতি দিন", durationMs = 1400L)
+            } catch (_: Exception) {
+            }
+        }
+
+        if (isPhysicalKeyboardActive()) {
+            return
+        }
+        if (rootOverlayFrame == null || floatingSettingsCard == null) {
+            onCreateInputView()
+        }
+        isSettingsOpen = true
+        activeSettingsTab = "count"
+        ensureSettingsCardBuilt()
+        floatingSettingsCard?.apply {
+            visibility = View.VISIBLE
+            alpha = 1f
+            bringToFront()
+            requestLayout()
+            invalidate()
+        }
+        renderFloatingSettings()
+        mainHandler.post {
+            if (isSettingsOpen && activeSettingsTab == "count") {
+                renderFloatingSettings()
+            }
+        }
     }
 
     private fun activateShiftLock() {
@@ -885,16 +1148,20 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun savePrefs() {
-        val prefs = getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
-        val encoded = clipboardItems.map { entry ->
+        val snapshot = clipboardItems.map { entry ->
             val prefix = if (entry.pinned) "1|" else "0|"
             prefix + entry.text
         }.toSet()
-        prefs.edit()
-            .putInt("row_height_dp", rowHeightDp)
-            .putString("theme_id", currentTheme.id)
-            .putStringSet("saved_clips", encoded)
-            .apply()
+        val heightSnap = rowHeightDp
+        val themeSnap = currentTheme.id
+        mainHandler.post {
+            val prefs = getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
+            prefs.edit()
+                .putInt("row_height_dp", heightSnap)
+                .putString("theme_id", themeSnap)
+                .putStringSet("saved_clips", snapshot)
+                .apply()
+        }
     }
 
     private fun sortClipboardItems() {
@@ -964,25 +1231,7 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun openCountDialog() {
-        if (rootOverlayFrame == null || floatingSettingsCard == null) {
-            onCreateInputView()
-        }
-        isSettingsOpen = true
-        activeSettingsTab = "count"
-        ensureSettingsCardBuilt()
-        floatingSettingsCard?.apply {
-            visibility = View.VISIBLE
-            alpha = 1f
-            bringToFront()
-            requestLayout()
-            invalidate()
-        }
-        renderFloatingSettings()
-        mainHandler.post {
-            if (isSettingsOpen && activeSettingsTab == "count") {
-                renderFloatingSettings()
-            }
-        }
+        showFloatingCountDialog()
     }
 
     private fun handleModifierCombo(
@@ -1491,6 +1740,7 @@ class BijoyKeyboardService : InputMethodService() {
         val card = floatingSettingsCard ?: return
         if (settingsInitialized) return
 
+        card.removeAllViews()
         card.orientation = LinearLayout.VERTICAL
         card.setPadding(dp(8), dp(7), dp(8), dp(7))
         card.background = buildDialogCardDrawable()
@@ -1669,6 +1919,9 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun toggleFloatingSettings() {
+        if (isPhysicalKeyboardActive()) {
+            return
+        }
         ensureSettingsCardBuilt()
         val card = floatingSettingsCard ?: return
         isSettingsOpen = !isSettingsOpen
@@ -1797,30 +2050,6 @@ class BijoyKeyboardService : InputMethodService() {
             scrollView.addView(themeContainer)
             settingsBodyFrame.addView(scrollView)
         } else if (activeSettingsTab == "count") {
-            val ic = currentInputConnection
-            val selectedText = ic?.getSelectedText(0)?.toString()
-            val beforeText = ic?.getTextBeforeCursor(5000, 0)?.toString() ?: ""
-            val afterText = ic?.getTextAfterCursor(5000, 0)?.toString() ?: ""
-            val inputCombined = beforeText + afterText
-
-            val textToCount: String
-            val sourceLabel: String
-            if (!selectedText.isNullOrEmpty()) {
-                textToCount = selectedText
-                sourceLabel = "সিলেক্টেড টেক্সট"
-            } else if (inputCombined.isNotEmpty()) {
-                textToCount = inputCombined
-                sourceLabel = "সম্পূর্ণ ইনপুট"
-            } else {
-                val fallbackClip = clipboardItems.firstOrNull()?.text ?: ""
-                textToCount = fallbackClip
-                sourceLabel = if (fallbackClip.isNotEmpty()) "সর্বশেষ ক্লিপ" else "ইনপুট খালি"
-            }
-
-            val totalChars = textToCount.length
-            val noSpaceChars = countNonWhitespaceFast(textToCount)
-            val wordCount = countWordsFast(textToCount)
-
             val countBox = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -1836,11 +2065,7 @@ class BijoyKeyboardService : InputMethodService() {
             }
 
             val countTv = TextView(this).apply {
-                text = "কাউন্ট ($sourceLabel)\n\n" +
-                    "শব্দ (Words): $wordCount\n" +
-                    "অক্ষর (Chars): $totalChars\n" +
-                    "স্পেস ছাড়া: $noSpaceChars\n\n" +
-                    "শর্টকাট: Alt + C"
+                text = buildCountSummaryText()
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(currentTheme.dialogText)
