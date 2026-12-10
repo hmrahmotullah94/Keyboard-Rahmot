@@ -310,6 +310,7 @@ class BijoyKeyboardService : InputMethodService() {
     private val postKarsAndModifiers = setOf("ে", "ি", "ৈ", "ৗ", "ো", "ৌ", "া", "ী", "ূ", "ু", "ৃ", "়")
     private val virama = "্"
 
+    // র-এর পরে য-ফলা বা অন্য ফলা যুক্ত করার হেল্পার
     private fun buildSeparatedFalaAfterRa(falaChar: String, pendingKar: String = ""): String {
         return "\u200D\u09CD$falaChar$pendingKar"
     }
@@ -1595,7 +1596,7 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         val switchKbBtn = createRoundedButton(
-            label = "⌨পরিবর্তন",
+            label = "⌨পরিবর্তন,
             bgColor = Color.parseColor("#2563EB"),
             pressedBgColor = Color.parseColor("#3B82F6"),
             txtColor = Color.WHITE,
