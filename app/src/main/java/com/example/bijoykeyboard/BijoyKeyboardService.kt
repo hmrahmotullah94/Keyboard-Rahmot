@@ -287,6 +287,8 @@ class BijoyKeyboardService : InputMethodService() {
     private var floatingCountContentTv: TextView? = null
     private var isFloatingCountOpen = false
 
+    private var wasPhysicalKeyboardActive = false
+
     private var isBijoyMode = true
     private var isSymbolMode = false
     private var isShiftOn = false
@@ -465,6 +467,12 @@ class BijoyKeyboardService : InputMethodService() {
         return hasHardKeys && config.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
     }
 
+    private fun computeKeyboardTotalHeightPx(): Int {
+        val h = dp(rowHeightDp)
+        val numberRowHeight = ((h * 2) / 3).coerceAtLeast(dp(24))
+        return numberRowHeight + (h * 4) + dp(8)
+    }
+
     private fun showQuickToast(message: String, durationMs: Long = 650L) {
         val tv = quickToastView ?: return
         mainHandler.removeCallbacks(hideQuickToastRunnable)
@@ -479,6 +487,7 @@ class BijoyKeyboardService : InputMethodService() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboardManager?.addPrimaryClipChangedListener(clipListener)
+        wasPhysicalKeyboardActive = isPhysicalKeyboardActive()
     }
 
     override fun onDestroy() {
@@ -490,7 +499,8 @@ class BijoyKeyboardService : InputMethodService() {
 
     override fun onEvaluateInputViewShown(): Boolean {
         super.onEvaluateInputViewShown()
-        if (isPhysicalKeyboardActive()) {
+        val physicalActive = isPhysicalKeyboardActive()
+        if (physicalActive) {
             isSettingsOpen = false
             floatingSettingsCard?.visibility = View.GONE
             return false
@@ -500,15 +510,36 @@ class BijoyKeyboardService : InputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        val physicalNow = isPhysicalKeyboardActive(newConfig)
         updateInputViewShown()
+
+        if (wasPhysicalKeyboardActive && !physicalNow) {
+            isSettingsOpen = false
+            floatingSettingsCard?.visibility = View.GONE
+            try {
+                requestShowSelf(0)
+            } catch (_: Exception) {
+            }
+        }
+        wasPhysicalKeyboardActive = physicalNow
+
         mainHandler.post {
-            renderKeyboard()
-            if (isSettingsOpen) {
-                renderFloatingSettings()
+            if (!physicalNow) {
+                renderKeyboard()
+                if (isSettingsOpen) {
+                    renderFloatingSettings()
+                }
             }
             if (isFloatingCountOpen) {
                 updateFloatingCountText()
             }
+        }
+    }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        if (!isPhysicalKeyboardActive() && attribute != null && attribute.inputType != EditorInfo.TYPE_NULL) {
+            updateInputViewShown()
         }
     }
 
@@ -520,6 +551,8 @@ class BijoyKeyboardService : InputMethodService() {
             renderKeyboard()
             if (isSettingsOpen) {
                 renderFloatingSettings()
+            } else {
+                floatingSettingsCard?.visibility = View.GONE
             }
             if (isFloatingCountOpen) {
                 updateFloatingCountText()
@@ -539,12 +572,13 @@ class BijoyKeyboardService : InputMethodService() {
         loadSavedPrefs()
         syncSystemClipboard(persistIfAdded = false)
 
+        settingsInitialized = false
+
         val rootFrame = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             )
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
         }
         rootOverlayFrame = rootFrame
         rootFrame.addView(inflated)
@@ -604,10 +638,9 @@ class BijoyKeyboardService : InputMethodService() {
             translationZ = dp(16).toFloat()
             layoutParams = FrameLayout.LayoutParams(
                 dp(250),
-                FrameLayout.LayoutParams.MATCH_PARENT
+                (computeKeyboardTotalHeightPx() - dp(8)).coerceAtLeast(dp(170))
             ).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                setMargins(dp(44), dp(4), dp(44), dp(4))
+                gravity = Gravity.CENTER
             }
         }
         floatingSettingsCard = card
@@ -686,7 +719,9 @@ class BijoyKeyboardService : InputMethodService() {
         if (isSettingsOpen || floatingSettingsCard?.visibility == View.VISIBLE) {
             isSettingsOpen = false
             floatingSettingsCard?.visibility = View.GONE
-            renderKeyboard()
+            if (!isPhysicalKeyboardActive()) {
+                renderKeyboard()
+            }
             dismissed = true
         }
         return dismissed
@@ -851,29 +886,6 @@ class BijoyKeyboardService : InputMethodService() {
                 startActivity(intent)
                 showQuickToast("ফ্লোটিং ডায়ালগের জন্য Overlay অনুমতি দিন", durationMs = 1400L)
             } catch (_: Exception) {
-            }
-        }
-
-        if (isPhysicalKeyboardActive()) {
-            return
-        }
-        if (rootOverlayFrame == null || floatingSettingsCard == null) {
-            onCreateInputView()
-        }
-        isSettingsOpen = true
-        activeSettingsTab = "count"
-        ensureSettingsCardBuilt()
-        floatingSettingsCard?.apply {
-            visibility = View.VISIBLE
-            alpha = 1f
-            bringToFront()
-            requestLayout()
-            invalidate()
-        }
-        renderFloatingSettings()
-        mainHandler.post {
-            if (isSettingsOpen && activeSettingsTab == "count") {
-                renderFloatingSettings()
             }
         }
     }
@@ -1241,7 +1253,7 @@ class BijoyKeyboardService : InputMethodService() {
         isAltOn = false
         isShiftOn = false
         isShiftLocked = false
-        if (hadModifier) {
+        if (hadModifier && !isPhysicalKeyboardActive()) {
             renderKeyboard()
         }
     }
@@ -1331,7 +1343,9 @@ class BijoyKeyboardService : InputMethodService() {
                     isShiftLocked = false
                     isShiftOn = false
                     lastPhysicalShiftPressTimeMs = 0L
-                    renderKeyboard()
+                    if (!isPhysicalKeyboardActive()) {
+                        renderKeyboard()
+                    }
                 } else if (lastPhysicalShiftPressTimeMs > 0L && (now - lastPhysicalShiftPressTimeMs) <= 450L) {
                     activateShiftLock()
                 } else {
@@ -1387,7 +1401,9 @@ class BijoyKeyboardService : InputMethodService() {
             val handled = processBijoyKey(entry.first, entry.second)
             if (isShiftOn && !isShiftLocked) {
                 isShiftOn = false
-                renderKeyboard()
+                if (!isPhysicalKeyboardActive()) {
+                    renderKeyboard()
+                }
             }
             if (handled) return true
         }
@@ -1409,7 +1425,9 @@ class BijoyKeyboardService : InputMethodService() {
         isBijoyMode = !isBijoyMode
         isSymbolMode = false
         resetBijoyComposer()
-        renderKeyboard()
+        if (!isPhysicalKeyboardActive()) {
+            renderKeyboard()
+        }
         val modeMsg = if (isBijoyMode) "বিজয় বাংলা" else "English"
         showQuickToast(modeMsg)
     }
@@ -1435,6 +1453,7 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun renderKeyboard() {
+        if (!::row1.isInitialized) return
         keyboardContainerView?.setBackgroundColor(currentTheme.keyboardBg)
         keyHoverShadowCard?.background = buildHoverCardDrawable()
 
@@ -1659,8 +1678,19 @@ class BijoyKeyboardService : InputMethodService() {
             handleEnter()
         })
 
+        floatingSettingsCard?.let { card ->
+            val lp = (card.layoutParams as? FrameLayout.LayoutParams)
+                ?: FrameLayout.LayoutParams(dp(250), (computeKeyboardTotalHeightPx() - dp(8)).coerceAtLeast(dp(170)))
+            lp.width = dp(250)
+            lp.height = (computeKeyboardTotalHeightPx() - dp(8)).coerceAtLeast(dp(170))
+            lp.gravity = Gravity.CENTER
+            card.layoutParams = lp
+        }
+
         if (isSettingsOpen) {
             renderFloatingSettings()
+        } else {
+            floatingSettingsCard?.visibility = View.GONE
         }
     }
 
@@ -1761,7 +1791,7 @@ class BijoyKeyboardService : InputMethodService() {
 
     private fun ensureSettingsCardBuilt() {
         val card = floatingSettingsCard ?: return
-        if (settingsInitialized) return
+        if (settingsInitialized && card.childCount >= 3) return
 
         card.removeAllViews()
         card.orientation = LinearLayout.VERTICAL
@@ -1831,6 +1861,7 @@ class BijoyKeyboardService : InputMethodService() {
             setOnClickListener {
                 isSettingsOpen = false
                 card.visibility = View.GONE
+                renderKeyboard()
             }
         }
 
@@ -1956,12 +1987,10 @@ class BijoyKeyboardService : InputMethodService() {
             card.visibility = View.VISIBLE
             card.alpha = 1f
             card.bringToFront()
-            card.requestLayout()
-            card.invalidate()
             renderFloatingSettings()
-            mainHandler.post { renderFloatingSettings() }
         } else {
             card.visibility = View.GONE
+            renderKeyboard()
         }
     }
 
@@ -1996,6 +2025,14 @@ class BijoyKeyboardService : InputMethodService() {
             card.visibility = View.GONE
             return
         }
+
+        val lp = (card.layoutParams as? FrameLayout.LayoutParams)
+            ?: FrameLayout.LayoutParams(dp(250), (computeKeyboardTotalHeightPx() - dp(8)).coerceAtLeast(dp(170)))
+        lp.width = dp(250)
+        lp.height = (computeKeyboardTotalHeightPx() - dp(8)).coerceAtLeast(dp(170))
+        lp.gravity = Gravity.CENTER
+        card.layoutParams = lp
+
         card.background = buildDialogCardDrawable()
         card.visibility = View.VISIBLE
         card.alpha = 1f
