@@ -292,7 +292,7 @@ class BijoyKeyboardService : InputMethodService() {
     private val maxRowHeightDp = 64
 
     private var isSettingsOpen = false
-    private var activeSettingsTab = "clipboard" // "clipboard", "size", "theme", or "count"
+    private var activeSettingsTab = "clipboard"
 
     private val clipboardItems = mutableListOf<ClipEntry>()
     private var clipboardManager: ClipboardManager? = null
@@ -1298,7 +1298,7 @@ class BijoyKeyboardService : InputMethodService() {
             renderKeyboard()
         })
 
-        val symBtnLabel = if (isSymbolMode) "কAঅ" else "?123"
+        val symBtnLabel = if (isSymbolMode) "কখগ" else "?123"
         row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode, showHover = false) {
             isSymbolMode = !isSymbolMode
             isShiftOn = false
@@ -1465,7 +1465,7 @@ class BijoyKeyboardService : InputMethodService() {
         val headlineTv = TextView(this).apply {
             text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉"
             maxLines = 1
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.6f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(currentTheme.dialogText)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.1f).apply {
@@ -1591,7 +1591,7 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         val switchKbBtn = createRoundedButton(
-            label = "⌨পরিবর্তন",
+            label = "⌨ সিলেক্ট",
             bgColor = Color.parseColor("#2563EB"),
             pressedBgColor = Color.parseColor("#3B82F6"),
             txtColor = Color.WHITE,
@@ -2258,13 +2258,13 @@ class BijoyKeyboardService : InputMethodService() {
             val folaTarget = if (mapped == "্য") "য" else "র"
             val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
             if (lastChar == "র") {
+                ic.deleteSurroundingText(1, 0)
                 if (pendingKar.isNotEmpty()) {
                     val kar = pendingKar
                     pendingKar = ""
-                    ic.deleteSurroundingText(1, 0)
                     commitText("র" + virama + folaTarget + kar)
                 } else {
-                    commitText(virama + folaTarget)
+                    commitText("র" + virama + folaTarget)
                 }
             } else if (pendingKar.isNotEmpty()) {
                 val kar = pendingKar
