@@ -886,9 +886,9 @@ class BijoyKeyboardService : InputMethodService() {
 
     private fun savePrefs() {
         val prefs = getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
-        val encoded = clipboardItems.take(20).map { entry ->
+        val encoded = clipboardItems.map { entry ->
             val prefix = if (entry.pinned) "1|" else "0|"
-            prefix + entry.text.take(50000)
+            prefix + entry.text
         }.toSet()
         prefs.edit()
             .putInt("row_height_dp", rowHeightDp)
@@ -2235,12 +2235,6 @@ class BijoyKeyboardService : InputMethodService() {
 
         if (clipboardItems.none { it.text == rawText }) {
             clipboardItems.add(ClipEntry(rawText, pinned = false))
-            if (clipboardItems.size > 20) {
-                val removableIndex = clipboardItems.indexOfLast { !it.pinned }
-                if (removableIndex >= 0) {
-                    clipboardItems.removeAt(removableIndex)
-                }
-            }
             sortClipboardItems()
             if (persistIfAdded) {
                 savePrefs()
@@ -2257,12 +2251,6 @@ class BijoyKeyboardService : InputMethodService() {
         val wasPinned = existing?.pinned ?: false
         clipboardItems.removeAll { it.text == text }
         clipboardItems.add(ClipEntry(text, pinned = wasPinned))
-        if (clipboardItems.size > 20) {
-            val removableIndex = clipboardItems.indexOfLast { !it.pinned }
-            if (removableIndex >= 0) {
-                clipboardItems.removeAt(removableIndex)
-            }
-        }
         sortClipboardItems()
         savePrefs()
     }
@@ -2641,8 +2629,16 @@ class BijoyKeyboardService : InputMethodService() {
             )
             return
         }
+        val imeAction = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+        if (imeAction == EditorInfo.IME_ACTION_SEND ||
+            imeAction == EditorInfo.IME_ACTION_SEARCH ||
+            imeAction == EditorInfo.IME_ACTION_GO ||
+            imeAction == EditorInfo.IME_ACTION_DONE
+        ) {
+            if (ic.performEditorAction(imeAction)) return
+        }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.ACTION_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     private fun autoDisableShift() {
