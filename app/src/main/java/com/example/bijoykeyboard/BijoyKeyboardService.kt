@@ -598,15 +598,16 @@ class BijoyKeyboardService : InputMethodService() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setPadding(dp(8), dp(7), dp(8), dp(7))
+            setPadding(dp(7), dp(6), dp(7), dp(6))
             background = buildDialogCardDrawable()
             elevation = dp(16).toFloat()
             translationZ = dp(16).toFloat()
             layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(270),
                 FrameLayout.LayoutParams.MATCH_PARENT
             ).apply {
-                setMargins(dp(6), dp(4), dp(6), dp(4))
+                gravity = Gravity.CENTER_HORIZONTAL
+                setMargins(dp(4), dp(4), dp(4), dp(4))
             }
         }
         floatingSettingsCard = card
@@ -1742,7 +1743,7 @@ class BijoyKeyboardService : InputMethodService() {
 
         card.removeAllViews()
         card.orientation = LinearLayout.VERTICAL
-        card.setPadding(dp(8), dp(7), dp(8), dp(7))
+        card.setPadding(dp(7), dp(6), dp(7), dp(6))
         card.background = buildDialogCardDrawable()
         card.elevation = dp(16).toFloat()
         card.translationZ = dp(16).toFloat()
@@ -1752,7 +1753,7 @@ class BijoyKeyboardService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(28)
+                dp(26)
             ).apply {
                 bottomMargin = dp(4)
             }
@@ -1761,11 +1762,11 @@ class BijoyKeyboardService : InputMethodService() {
         settingsHeadlineTv = TextView(this).apply {
             text = "DEVELOPED🛠️ BY RAHMOTULLAH, CST-6,RU👉"
             maxLines = 1
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.6f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(currentTheme.dialogText)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.1f).apply {
-                rightMargin = dp(3)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.0f).apply {
+                rightMargin = dp(2)
             }
         }
 
@@ -1775,13 +1776,13 @@ class BijoyKeyboardService : InputMethodService() {
             setSpan(ForegroundColorSpan(fbGreen), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             setSpan(URLSpan(facebookUrl), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        val circleSize = dp(26)
+        val circleSize = dp(24)
         val fbCircleBtn = createRoundedButton(
             label = fbSpannable,
             bgColor = Color.WHITE,
             pressedBgColor = Color.parseColor("#F0FDF4"),
             txtColor = fbGreen,
-            textSp = 15.5f,
+            textSp = 14f,
             radiusDp = 999,
             padH = 0,
             padV = 0,
@@ -1789,7 +1790,7 @@ class BijoyKeyboardService : InputMethodService() {
             strokeWidthDp = 1
         ).apply {
             layoutParams = LinearLayout.LayoutParams(circleSize, circleSize).apply {
-                rightMargin = dp(3)
+                rightMargin = dp(2)
             }
             setOnClickListener { openFacebookProfile() }
         }
@@ -1799,12 +1800,12 @@ class BijoyKeyboardService : InputMethodService() {
             bgColor = Color.parseColor("#DC2626"),
             pressedBgColor = Color.parseColor("#EF4444"),
             txtColor = Color.WHITE,
-            textSp = 11f,
+            textSp = 10.5f,
             radiusDp = 8,
             padH = 0,
             padV = 0
         ).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.5f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.55f)
             setOnClickListener {
                 isSettingsOpen = false
                 card.visibility = View.GONE
@@ -1820,7 +1821,7 @@ class BijoyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(25)
+                dp(24)
             ).apply {
                 bottomMargin = dp(4)
             }
@@ -1831,9 +1832,9 @@ class BijoyKeyboardService : InputMethodService() {
             bgColor = currentTheme.activeKeyBg,
             pressedBgColor = currentTheme.activeKeyPressed,
             txtColor = currentTheme.activeKeyText,
-            textSp = 9.5f,
+            textSp = 8.6f,
             radiusDp = 8,
-            padH = 2,
+            padH = 1,
             padV = 0
         ).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.95f).apply {
@@ -1850,9 +1851,9 @@ class BijoyKeyboardService : InputMethodService() {
             bgColor = currentTheme.specialKeyNormal,
             pressedBgColor = currentTheme.specialKeyPressed,
             txtColor = currentTheme.dialogText,
-            textSp = 9.5f,
+            textSp = 8.6f,
             radiusDp = 8,
-            padH = 2,
+            padH = 1,
             padV = 0
         ).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.85f).apply {
@@ -1870,9 +1871,9 @@ class BijoyKeyboardService : InputMethodService() {
             bgColor = currentTheme.specialKeyNormal,
             pressedBgColor = currentTheme.specialKeyPressed,
             txtColor = currentTheme.dialogText,
-            textSp = 9.5f,
+            textSp = 8.6f,
             radiusDp = 8,
-            padH = 2,
+            padH = 1,
             padV = 0
         ).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.65f).apply {
@@ -1890,9 +1891,9 @@ class BijoyKeyboardService : InputMethodService() {
             bgColor = Color.parseColor("#2563EB"),
             pressedBgColor = Color.parseColor("#3B82F6"),
             txtColor = Color.WHITE,
-            textSp = 9.5f,
+            textSp = 8.6f,
             radiusDp = 8,
-            padH = 2,
+            padH = 1,
             padV = 0
         ).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.85f)
