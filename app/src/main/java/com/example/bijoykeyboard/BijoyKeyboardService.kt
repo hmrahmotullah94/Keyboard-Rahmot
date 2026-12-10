@@ -2544,3 +2544,4 @@ class BijoyKeyboardService : InputMethodService() {
         }
     }
 }
+
