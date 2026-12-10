@@ -356,7 +356,7 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_SPACE to (' ' to " ")
     )
 
-    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং (Z -> যফলা '্য', সংখ্যায় Shift -> ওপরের চিহ্ন/চন্দ্রবিন্দু)
+    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং
     private val physicalShiftMap: Map<Int, Pair<Char, String>> = mapOf(
         KeyEvent.KEYCODE_Q to ('Q' to "ং"),
         KeyEvent.KEYCODE_W to ('W' to "য়"),
@@ -2257,7 +2257,6 @@ class BijoyKeyboardService : InputMethodService() {
             return true
         }
 
-        // সরাসরি যফলা ('্য') বা রফলা ('্র') দিলে কার্সরের বর্তমান অক্ষরের সাথেই যুক্ত হবে
         if (mapped == "্য" || mapped == "্র") {
             if (pendingKar.isNotEmpty()) {
                 val kar = pendingKar
@@ -2478,7 +2477,7 @@ class BijoyKeyboardService : InputMethodService() {
             return
         }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.ACTION_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     private fun autoDisableShift() {
