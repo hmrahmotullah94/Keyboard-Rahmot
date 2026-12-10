@@ -858,11 +858,11 @@ class BijoyKeyboardService : InputMethodService() {
 
         val savedClips = prefs.getStringSet("saved_clips", emptySet()) ?: emptySet()
         clipboardItems.clear()
-        savedClips.take(12).forEach { raw ->
+        savedClips.forEach { raw ->
             val isPinned = raw.startsWith("1|")
             val content = if (raw.startsWith("1|") || raw.startsWith("0|")) raw.drop(2) else raw
             if (content.isNotEmpty()) {
-                clipboardItems.add(ClipEntry(content.take(300), isPinned))
+                clipboardItems.add(ClipEntry(content, isPinned))
             }
         }
         sortClipboardItems()
@@ -870,9 +870,9 @@ class BijoyKeyboardService : InputMethodService() {
 
     private fun savePrefs() {
         val prefs = getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
-        val encoded = clipboardItems.take(12).map { entry ->
+        val encoded = clipboardItems.take(20).map { entry ->
             val prefix = if (entry.pinned) "1|" else "0|"
-            prefix + entry.text.take(300)
+            prefix + entry.text.take(50000)
         }.toSet()
         prefs.edit()
             .putInt("row_height_dp", rowHeightDp)
@@ -1778,10 +1778,10 @@ class BijoyKeyboardService : InputMethodService() {
             val ic = currentInputConnection
             val selectedText = ic?.getSelectedText(0)?.toString()
             val textToCount = if (!selectedText.isNullOrEmpty()) {
-                selectedText.take(8000)
+                selectedText
             } else {
-                val before = ic?.getTextBeforeCursor(4000, 0)?.toString() ?: ""
-                val after = ic?.getTextAfterCursor(4000, 0)?.toString() ?: ""
+                val before = ic?.getTextBeforeCursor(5000, 0)?.toString() ?: ""
+                val after = ic?.getTextAfterCursor(5000, 0)?.toString() ?: ""
                 before + after
             }
 
@@ -1918,7 +1918,7 @@ class BijoyKeyboardService : InputMethodService() {
                     )
                 }
 
-                clipboardItems.take(12).forEach { entry ->
+                clipboardItems.forEach { entry ->
                     val rowBox = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         layoutParams = LinearLayout.LayoutParams(
@@ -1929,7 +1929,7 @@ class BijoyKeyboardService : InputMethodService() {
                         }
                     }
 
-                    val previewText = entry.text.take(90).replace('\n', ' ').replace('\r', ' ')
+                    val previewText = entry.text.take(120).replace('\n', ' ').replace('\r', ' ')
                     val prefix = if (entry.pinned) "📌 " else ""
                     val pasteItemBtn = createRoundedButton(
                         label = prefix + previewText,
@@ -2151,10 +2151,9 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         if (textToCopy.isNotEmpty()) {
-            val safeClip = textToCopy.take(20000)
             val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-            cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", safeClip))
-            addClipboardItem(safeClip)
+            cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", textToCopy))
+            addClipboardItem(textToCopy)
             showQuickToast("কপি হয়েছে")
         }
     }
@@ -2163,10 +2162,9 @@ class BijoyKeyboardService : InputMethodService() {
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)?.toString()
         if (!selected.isNullOrEmpty()) {
-            val safeClip = selected.take(20000)
             val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-            cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", safeClip))
-            addClipboardItem(safeClip)
+            cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", selected))
+            addClipboardItem(selected)
             ic.commitText("", 1)
             showQuickToast("কাট হয়েছে")
         } else {
@@ -2200,14 +2198,13 @@ class BijoyKeyboardService : InputMethodService() {
         val rawText = clip.getItemAt(0)?.coerceToText(this)?.toString() ?: return
         if (rawText.isEmpty()) return
 
-        val boundedText = rawText.take(300)
-        val signature = "${rawText.length}:${boundedText.hashCode()}"
+        val signature = "${rawText.length}:${rawText.hashCode()}"
         if (signature == lastClipSignature) return
         lastClipSignature = signature
 
-        if (clipboardItems.none { it.text == boundedText }) {
-            clipboardItems.add(ClipEntry(boundedText, pinned = false))
-            if (clipboardItems.size > 12) {
+        if (clipboardItems.none { it.text == rawText }) {
+            clipboardItems.add(ClipEntry(rawText, pinned = false))
+            if (clipboardItems.size > 20) {
                 val removableIndex = clipboardItems.indexOfLast { !it.pinned }
                 if (removableIndex >= 0) {
                     clipboardItems.removeAt(removableIndex)
@@ -2221,15 +2218,15 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun addClipboardItem(text: String) {
-        val boundedText = text.take(300)
-        val signature = "${text.length}:${boundedText.hashCode()}"
+        if (text.isEmpty()) return
+        val signature = "${text.length}:${text.hashCode()}"
         lastClipSignature = signature
 
-        val existing = clipboardItems.find { it.text == boundedText }
+        val existing = clipboardItems.find { it.text == text }
         val wasPinned = existing?.pinned ?: false
-        clipboardItems.removeAll { it.text == boundedText }
-        clipboardItems.add(ClipEntry(boundedText, pinned = wasPinned))
-        if (clipboardItems.size > 12) {
+        clipboardItems.removeAll { it.text == text }
+        clipboardItems.add(ClipEntry(text, pinned = wasPinned))
+        if (clipboardItems.size > 20) {
             val removableIndex = clipboardItems.indexOfLast { !it.pinned }
             if (removableIndex >= 0) {
                 clipboardItems.removeAt(removableIndex)
