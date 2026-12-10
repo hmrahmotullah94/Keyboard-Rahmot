@@ -31,6 +31,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -289,6 +290,13 @@ class BijoyKeyboardService : InputMethodService() {
     private var activeSettingsTab = "clipboard" // "clipboard", "size", "theme", or "count"
 
     private val clipboardItems = mutableListOf<ClipEntry>()
+    private var clipboardManager: ClipboardManager? = null
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
+        syncSystemClipboard(persistIfAdded = true)
+        if (isSettingsOpen && activeSettingsTab == "clipboard") {
+            renderFloatingSettings()
+        }
+    }
 
     // বিজয় কম্পোজার স্টেট
     private var gPressed = false
@@ -424,6 +432,25 @@ class BijoyKeyboardService : InputMethodService() {
     private val symShiftRow2 = listOf("↑", "↓", "•", "°", "™", "©", "®", "€", "£", "¥")
     private val symShiftRow3 = listOf("★", "☆", "✓", "✗", "¶", "†", "‡")
 
+    override fun onCreate() {
+        super.onCreate()
+        clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboardManager?.addPrimaryClipChangedListener(clipListener)
+    }
+
+    override fun onDestroy() {
+        clipboardManager?.removePrimaryClipChangedListener(clipListener)
+        super.onDestroy()
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        syncSystemClipboard(persistIfAdded = false)
+        if (isSettingsOpen && activeSettingsTab == "clipboard") {
+            renderFloatingSettings()
+        }
+    }
+
     override fun onCreateInputView(): View {
         val inflated = layoutInflater.inflate(R.layout.keyboard_view, null)
         keyboardContainerView = inflated
@@ -434,7 +461,7 @@ class BijoyKeyboardService : InputMethodService() {
         row4 = inflated.findViewById(R.id.row4)
 
         loadSavedPrefs()
-        syncSystemClipboard()
+        syncSystemClipboard(persistIfAdded = false)
 
         val rootFrame = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -763,6 +790,7 @@ class BijoyKeyboardService : InputMethodService() {
         currentTheme = lightThemes.find { it.id == savedThemeId } ?: lightThemes.first()
 
         val savedClips = prefs.getStringSet("saved_clips", emptySet()) ?: emptySet()
+        clipboardItems.clear()
         savedClips.forEach { raw ->
             val isPinned = raw.startsWith("1|")
             val content = if (raw.startsWith("1|") || raw.startsWith("0|")) raw.drop(2) else raw
@@ -925,7 +953,6 @@ class BijoyKeyboardService : InputMethodService() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
 
-        // ফিজিক্যাল শিফট কি (ডাবল-ট্যাপে আপার কেস/শিফট লক এবং লক অবস্থায় একবার চাপলে আনলক)
         if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
             if (event.repeatCount == 0) {
                 val now = SystemClock.uptimeMillis()
@@ -943,9 +970,9 @@ class BijoyKeyboardService : InputMethodService() {
             return super.onKeyDown(keyCode, event)
         }
 
-        val ctrlActive = event.isCtrlPressed || isCtrlOn
-        val altActive = event.isAltPressed || isAltOn
-        val shiftActive = event.isShiftPressed || isShiftOn || isShiftLocked
+        val ctrlActive = event.isCtrlPressed || (event.metaState and KeyEvent.META_CTRL_MASK) != 0 || isCtrlOn
+        val altActive = event.isAltPressed || (event.metaState and KeyEvent.META_ALT_MASK) != 0 || isAltOn
+        val shiftActive = event.isShiftPressed || (event.metaState and KeyEvent.META_SHIFT_MASK) != 0 || isShiftOn || isShiftLocked
 
         if (ctrlActive || altActive) {
             if (handleModifierCombo(
@@ -1368,7 +1395,9 @@ class BijoyKeyboardService : InputMethodService() {
             if (activeSettingsTab == "count") {
                 activeSettingsTab = "clipboard"
             }
-            syncSystemClipboard()
+            if (activeSettingsTab == "clipboard") {
+                syncSystemClipboard(persistIfAdded = false)
+            }
             card.visibility = View.VISIBLE
             renderFloatingSettings()
         } else {
@@ -1480,7 +1509,7 @@ class BijoyKeyboardService : InputMethodService() {
             }
             setOnClickListener {
                 activeSettingsTab = "clipboard"
-                syncSystemClipboard()
+                syncSystemClipboard(persistIfAdded = false)
                 renderFloatingSettings()
             }
         }
@@ -1973,7 +2002,7 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         if (textToCopy.isNotEmpty()) {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
             cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", textToCopy))
             addClipboardItem(textToCopy)
             Toast.makeText(this, "কপি হয়েছে", Toast.LENGTH_SHORT).show()
@@ -1984,7 +2013,7 @@ class BijoyKeyboardService : InputMethodService() {
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)?.toString()
         if (!selected.isNullOrEmpty()) {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
             cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", selected))
             addClipboardItem(selected)
             ic.commitText("", 1)
@@ -1992,7 +2021,7 @@ class BijoyKeyboardService : InputMethodService() {
         } else {
             val before = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
             if (before.isNotEmpty()) {
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
                 cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", before))
                 addClipboardItem(before)
                 ic.deleteSurroundingText(before.length, 0)
@@ -2002,8 +2031,8 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun performPaste() {
-        syncSystemClipboard()
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        syncSystemClipboard(persistIfAdded = false)
+        val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
         val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
             ?: clipboardItems.firstOrNull()?.text
 
@@ -2013,13 +2042,15 @@ class BijoyKeyboardService : InputMethodService() {
         }
     }
 
-    private fun syncSystemClipboard() {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    private fun syncSystemClipboard(persistIfAdded: Boolean) {
+        val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager) ?: return
         val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
         if (!text.isNullOrEmpty() && clipboardItems.none { it.text == text }) {
             clipboardItems.add(ClipEntry(text, pinned = false))
             sortClipboardItems()
-            savePrefs()
+            if (persistIfAdded) {
+                savePrefs()
+            }
         }
     }
 
