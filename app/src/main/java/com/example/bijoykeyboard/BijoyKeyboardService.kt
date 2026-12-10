@@ -2255,23 +2255,26 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         if (mapped == "্য" || mapped == "্র") {
-            val folaTarget = if (mapped == "্য") "য" else "র"
+            val isJaFala = (mapped == "্য" || rawChar == 'Z')
+            val folaTarget = if (isJaFala) "য" else "র"
+            val zwj = if (isJaFala) "\u200D" else ""
             val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
+
             if (lastChar == "র") {
                 ic.deleteSurroundingText(1, 0)
                 if (pendingKar.isNotEmpty()) {
                     val kar = pendingKar
                     pendingKar = ""
-                    commitText("র" + virama + folaTarget + kar)
+                    commitText("র" + virama + folaTarget + zwj + kar)
                 } else {
-                    commitText("র" + virama + folaTarget)
+                    commitText("র" + virama + folaTarget + zwj)
                 }
             } else if (pendingKar.isNotEmpty()) {
                 val kar = pendingKar
                 pendingKar = ""
-                commitText(virama + folaTarget + kar)
+                commitText(virama + folaTarget + zwj + kar)
             } else {
-                commitText(mapped)
+                commitText(if (isJaFala) virama + folaTarget + zwj else mapped)
             }
             return true
         }
@@ -2485,7 +2488,7 @@ class BijoyKeyboardService : InputMethodService() {
             return
         }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.ACTION_ENTER))
     }
 
     private fun autoDisableShift() {
