@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
@@ -321,7 +322,6 @@ class BijoyKeyboardService : InputMethodService() {
     private val postKarsAndModifiers = setOf("ে", "ি", "ৈ", "ৗ", "ো", "ৌ", "া", "ী", "ূ", "ু", "ৃ", "়")
     private val virama = "্"
 
-    // র-এর পরে য-ফলা বা অন্য ফলা যুক্ত করার হেল্পার
     private fun buildSeparatedFalaAfterRa(falaChar: String, pendingKar: String = ""): String {
         return "\u200D\u09CD$falaChar$pendingKar"
     }
@@ -471,11 +471,24 @@ class BijoyKeyboardService : InputMethodService() {
         super.onDestroy()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        mainHandler.post {
+            renderKeyboard()
+            if (isSettingsOpen) {
+                renderFloatingSettings()
+            }
+        }
+    }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         syncSystemClipboard(persistIfAdded = false)
-        if (isSettingsOpen) {
-            mainHandler.post { renderFloatingSettings() }
+        mainHandler.post {
+            renderKeyboard()
+            if (isSettingsOpen) {
+                renderFloatingSettings()
+            }
         }
     }
 
@@ -845,11 +858,11 @@ class BijoyKeyboardService : InputMethodService() {
 
         val savedClips = prefs.getStringSet("saved_clips", emptySet()) ?: emptySet()
         clipboardItems.clear()
-        savedClips.forEach { raw ->
+        savedClips.take(12).forEach { raw ->
             val isPinned = raw.startsWith("1|")
             val content = if (raw.startsWith("1|") || raw.startsWith("0|")) raw.drop(2) else raw
             if (content.isNotEmpty()) {
-                clipboardItems.add(ClipEntry(content.take(500), isPinned))
+                clipboardItems.add(ClipEntry(content.take(300), isPinned))
             }
         }
         sortClipboardItems()
@@ -857,9 +870,9 @@ class BijoyKeyboardService : InputMethodService() {
 
     private fun savePrefs() {
         val prefs = getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
-        val encoded = clipboardItems.take(15).map { entry ->
+        val encoded = clipboardItems.take(12).map { entry ->
             val prefix = if (entry.pinned) "1|" else "0|"
-            prefix + entry.text.take(400)
+            prefix + entry.text.take(300)
         }.toSet()
         prefs.edit()
             .putInt("row_height_dp", rowHeightDp)
@@ -1765,7 +1778,7 @@ class BijoyKeyboardService : InputMethodService() {
             val ic = currentInputConnection
             val selectedText = ic?.getSelectedText(0)?.toString()
             val textToCount = if (!selectedText.isNullOrEmpty()) {
-                selectedText
+                selectedText.take(8000)
             } else {
                 val before = ic?.getTextBeforeCursor(4000, 0)?.toString() ?: ""
                 val after = ic?.getTextAfterCursor(4000, 0)?.toString() ?: ""
@@ -1905,7 +1918,7 @@ class BijoyKeyboardService : InputMethodService() {
                     )
                 }
 
-                clipboardItems.forEach { entry ->
+                clipboardItems.take(12).forEach { entry ->
                     val rowBox = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         layoutParams = LinearLayout.LayoutParams(
@@ -1916,7 +1929,7 @@ class BijoyKeyboardService : InputMethodService() {
                         }
                     }
 
-                    val previewText = entry.text.take(120).replace('\n', ' ').replace('\r', ' ')
+                    val previewText = entry.text.take(90).replace('\n', ' ').replace('\r', ' ')
                     val prefix = if (entry.pinned) "📌 " else ""
                     val pasteItemBtn = createRoundedButton(
                         label = prefix + previewText,
@@ -2187,14 +2200,14 @@ class BijoyKeyboardService : InputMethodService() {
         val rawText = clip.getItemAt(0)?.coerceToText(this)?.toString() ?: return
         if (rawText.isEmpty()) return
 
-        val signature = "${rawText.length}:${rawText.hashCode()}"
+        val boundedText = rawText.take(300)
+        val signature = "${rawText.length}:${boundedText.hashCode()}"
         if (signature == lastClipSignature) return
         lastClipSignature = signature
 
-        val boundedText = rawText.take(500)
         if (clipboardItems.none { it.text == boundedText }) {
             clipboardItems.add(ClipEntry(boundedText, pinned = false))
-            if (clipboardItems.size > 15) {
+            if (clipboardItems.size > 12) {
                 val removableIndex = clipboardItems.indexOfLast { !it.pinned }
                 if (removableIndex >= 0) {
                     clipboardItems.removeAt(removableIndex)
@@ -2208,15 +2221,15 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun addClipboardItem(text: String) {
-        val boundedText = text.take(500)
-        val signature = "${boundedText.length}:${boundedText.hashCode()}"
+        val boundedText = text.take(300)
+        val signature = "${text.length}:${boundedText.hashCode()}"
         lastClipSignature = signature
 
         val existing = clipboardItems.find { it.text == boundedText }
         val wasPinned = existing?.pinned ?: false
         clipboardItems.removeAll { it.text == boundedText }
         clipboardItems.add(ClipEntry(boundedText, pinned = wasPinned))
-        if (clipboardItems.size > 15) {
+        if (clipboardItems.size > 12) {
             val removableIndex = clipboardItems.indexOfLast { !it.pinned }
             if (removableIndex >= 0) {
                 clipboardItems.removeAt(removableIndex)
@@ -2601,7 +2614,7 @@ class BijoyKeyboardService : InputMethodService() {
             return
         }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.ACTION_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     private fun autoDisableShift() {
