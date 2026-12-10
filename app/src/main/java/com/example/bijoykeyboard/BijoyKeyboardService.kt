@@ -38,7 +38,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import kotlin.math.abs
 
 class BijoyKeyboardService : InputMethodService() {
@@ -272,6 +271,12 @@ class BijoyKeyboardService : InputMethodService() {
 
     private val facebookUrl = "https://www.facebook.com/rahmotullah.ru.bd"
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var quickToastView: TextView? = null
+    private val hideQuickToastRunnable = Runnable {
+        quickToastView?.visibility = View.GONE
+    }
+
     private var isBijoyMode = true
     private var isSymbolMode = false
     private var isShiftOn = false
@@ -351,7 +356,7 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_SPACE to (' ' to " ")
     )
 
-    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং (সংখ্যায় Shift চাপলে ওপরের চিহ্ন/চন্দ্রবিন্দু উঠবে)
+    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং (Z -> যফলা '্য', সংখ্যায় Shift -> ওপরের চিহ্ন/চন্দ্রবিন্দু)
     private val physicalShiftMap: Map<Int, Pair<Char, String>> = mapOf(
         KeyEvent.KEYCODE_Q to ('Q' to "ং"),
         KeyEvent.KEYCODE_W to ('W' to "য়"),
@@ -432,6 +437,15 @@ class BijoyKeyboardService : InputMethodService() {
     private val symShiftRow2 = listOf("↑", "↓", "•", "°", "™", "©", "®", "€", "£", "¥")
     private val symShiftRow3 = listOf("★", "☆", "✓", "✗", "¶", "†", "‡")
 
+    private fun showQuickToast(message: String, durationMs: Long = 650L) {
+        val tv = quickToastView ?: return
+        mainHandler.removeCallbacks(hideQuickToastRunnable)
+        tv.text = message
+        tv.visibility = View.VISIBLE
+        tv.bringToFront()
+        mainHandler.postDelayed(hideQuickToastRunnable, durationMs)
+    }
+
     override fun onCreate() {
         super.onCreate()
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -439,6 +453,7 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(hideQuickToastRunnable)
         clipboardManager?.removePrimaryClipChangedListener(clipListener)
         super.onDestroy()
     }
@@ -472,6 +487,30 @@ class BijoyKeyboardService : InputMethodService() {
         }
         rootOverlayFrame = rootFrame
         rootFrame.addView(inflated)
+
+        val pillTv = TextView(this).apply {
+            visibility = View.GONE
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            elevation = dp(18).toFloat()
+            translationZ = dp(18).toFloat()
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#CC111827"))
+                cornerRadius = dp(999).toFloat()
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                topMargin = dp(4)
+            }
+        }
+        quickToastView = pillTv
+        rootFrame.addView(pillTv)
 
         val hoverLabel = TextView(this).apply {
             gravity = Gravity.CENTER
@@ -522,7 +561,7 @@ class BijoyKeyboardService : InputMethodService() {
         lastShiftTapTimeMs = 0L
         lastPhysicalShiftPressTimeMs = 0L
         renderKeyboard()
-        Toast.makeText(this, "Shift Lock চালু", Toast.LENGTH_SHORT).show()
+        showQuickToast("Shift Lock চালু")
     }
 
     private fun handleShiftSingleTap() {
@@ -1040,7 +1079,7 @@ class BijoyKeyboardService : InputMethodService() {
         resetBijoyComposer()
         renderKeyboard()
         val modeMsg = if (isBijoyMode) "বিজয় বাংলা" else "English"
-        Toast.makeText(this, modeMsg, Toast.LENGTH_SHORT).show()
+        showQuickToast(modeMsg)
     }
 
     private fun showKeyboardSwitcher() {
@@ -1059,7 +1098,7 @@ class BijoyKeyboardService : InputMethodService() {
             }
             startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, facebookUrl, Toast.LENGTH_SHORT).show()
+            showQuickToast(facebookUrl, durationMs = 1200L)
         }
     }
 
@@ -1986,7 +2025,7 @@ class BijoyKeyboardService : InputMethodService() {
 
         if (totalLength > 0) {
             ic.setSelection(0, totalLength)
-            Toast.makeText(this, "সব সিলেক্ট হয়েছে", Toast.LENGTH_SHORT).show()
+            showQuickToast("সব সিলেক্ট হয়েছে")
         } else {
             ic.performContextMenuAction(android.R.id.selectAll)
         }
@@ -2005,7 +2044,7 @@ class BijoyKeyboardService : InputMethodService() {
             val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
             cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", textToCopy))
             addClipboardItem(textToCopy)
-            Toast.makeText(this, "কপি হয়েছে", Toast.LENGTH_SHORT).show()
+            showQuickToast("কপি হয়েছে")
         }
     }
 
@@ -2017,7 +2056,7 @@ class BijoyKeyboardService : InputMethodService() {
             cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", selected))
             addClipboardItem(selected)
             ic.commitText("", 1)
-            Toast.makeText(this, "কাট হয়েছে", Toast.LENGTH_SHORT).show()
+            showQuickToast("কাট হয়েছে")
         } else {
             val before = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
             if (before.isNotEmpty()) {
@@ -2025,7 +2064,7 @@ class BijoyKeyboardService : InputMethodService() {
                 cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", before))
                 addClipboardItem(before)
                 ic.deleteSurroundingText(before.length, 0)
-                Toast.makeText(this, "কাট হয়েছে", Toast.LENGTH_SHORT).show()
+                showQuickToast("কাট হয়েছে")
             }
         }
     }
@@ -2215,6 +2254,18 @@ class BijoyKeyboardService : InputMethodService() {
 
         if (mapped in preConsonantKars && pendingKar.isEmpty()) {
             pendingKar = mapped
+            return true
+        }
+
+        // সরাসরি যফলা ('্য') বা রফলা ('্র') দিলে কার্সরের বর্তমান অক্ষরের সাথেই যুক্ত হবে
+        if (mapped == "্য" || mapped == "্র") {
+            if (pendingKar.isNotEmpty()) {
+                val kar = pendingKar
+                pendingKar = ""
+                commitText(virama + (if (mapped == "্য") "য" else "র") + kar)
+            } else {
+                commitText(mapped)
+            }
             return true
         }
 
@@ -2427,7 +2478,7 @@ class BijoyKeyboardService : InputMethodService() {
             return
         }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.ACTION_ENTER))
     }
 
     private fun autoDisableShift() {
