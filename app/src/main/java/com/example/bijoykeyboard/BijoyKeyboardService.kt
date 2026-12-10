@@ -2257,11 +2257,24 @@ class BijoyKeyboardService : InputMethodService() {
             return true
         }
 
+        // সরাসরি যফলা ('্য' / Shift+Z) বা রফলা ('্র' / Z) দিলে:
+        // আগে 'র' থাকলে 'র্য' বা 'র্র' হিসেবে সরাসরি যুক্ত হবে, নইলে '্য' বা '্র' বসবে
         if (mapped == "্য" || mapped == "্র") {
-            if (pendingKar.isNotEmpty()) {
+            val folaTarget = if (mapped == "্য") "য" else "র"
+            val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
+            if (lastChar == "র") {
+                if (pendingKar.isNotEmpty()) {
+                    val kar = pendingKar
+                    pendingKar = ""
+                    ic.deleteSurroundingText(1, 0)
+                    commitText("র" + virama + folaTarget + kar)
+                } else {
+                    commitText(virama + folaTarget)
+                }
+            } else if (pendingKar.isNotEmpty()) {
                 val kar = pendingKar
                 pendingKar = ""
-                commitText(virama + (if (mapped == "্য") "য" else "র") + kar)
+                commitText(virama + folaTarget + kar)
             } else {
                 commitText(mapped)
             }
@@ -2477,7 +2490,7 @@ class BijoyKeyboardService : InputMethodService() {
             return
         }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.ACTION_ENTER))
     }
 
     private fun autoDisableShift() {
