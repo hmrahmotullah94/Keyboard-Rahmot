@@ -1596,7 +1596,7 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         val switchKbBtn = createRoundedButton(
-            label = "⌨পরিবর্তন,
+            label = "⌨ পরিবর্তন",
             bgColor = Color.parseColor("#2563EB"),
             pressedBgColor = Color.parseColor("#3B82F6"),
             txtColor = Color.WHITE,
