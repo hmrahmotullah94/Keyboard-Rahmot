@@ -303,7 +303,6 @@ class BijoyKeyboardService : InputMethodService() {
         }
     }
 
-    // বিজয় কম্পোজার স্টেট
     private var gPressed = false
     private var pendingKar: String = ""
 
@@ -311,7 +310,6 @@ class BijoyKeyboardService : InputMethodService() {
     private val postKarsAndModifiers = setOf("ে", "ি", "ৈ", "ৗ", "ো", "ৌ", "া", "ী", "ূ", "ু", "ৃ", "়")
     private val virama = "্"
 
-    // ফিজিক্যাল কিবোর্ড Normal ম্যাপিং
     private val physicalNormalMap: Map<Int, Pair<Char, String>> = mapOf(
         KeyEvent.KEYCODE_Q to ('q' to "ঙ"),
         KeyEvent.KEYCODE_W to ('w' to "য"),
@@ -356,7 +354,6 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_SPACE to (' ' to " ")
     )
 
-    // ফিজিক্যাল কিবোর্ড Shift ম্যাপিং
     private val physicalShiftMap: Map<Int, Pair<Char, String>> = mapOf(
         KeyEvent.KEYCODE_Q to ('Q' to "ং"),
         KeyEvent.KEYCODE_W to ('W' to "য়"),
@@ -2257,8 +2254,6 @@ class BijoyKeyboardService : InputMethodService() {
             return true
         }
 
-        // সরাসরি যফলা ('্য' / Shift+Z) বা রফলা ('্র' / Z) দিলে:
-        // আগে 'র' থাকলে 'র্য' বা 'র্র' হিসেবে সরাসরি যুক্ত হবে, নইলে '্য' বা '্র' বসবে
         if (mapped == "্য" || mapped == "্র") {
             val folaTarget = if (mapped == "্য") "য" else "র"
             val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
@@ -2490,7 +2485,7 @@ class BijoyKeyboardService : InputMethodService() {
             return
         }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.ACTION_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     private fun autoDisableShift() {
