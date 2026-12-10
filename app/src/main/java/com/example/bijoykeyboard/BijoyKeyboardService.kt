@@ -450,6 +450,12 @@ class BijoyKeyboardService : InputMethodService() {
     private val symShiftRow2 = listOf("↑", "↓", "•", "°", "™", "©", "®", "€", "£", "¥")
     private val symShiftRow3 = listOf("★", "☆", "✓", "✗", "¶", "†", "‡")
 
+    private fun isPhysicalKeyboardActive(config: Configuration = resources.configuration): Boolean {
+        val hasHardKeys = config.keyboard == Configuration.KEYBOARD_QWERTY ||
+            config.keyboard == Configuration.KEYBOARD_12KEY
+        return hasHardKeys && config.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
+    }
+
     private fun showQuickToast(message: String, durationMs: Long = 650L) {
         val tv = quickToastView ?: return
         mainHandler.removeCallbacks(hideQuickToastRunnable)
@@ -471,8 +477,17 @@ class BijoyKeyboardService : InputMethodService() {
         super.onDestroy()
     }
 
+    override fun onEvaluateInputViewShown(): Boolean {
+        super.onEvaluateInputViewShown()
+        if (isPhysicalKeyboardActive()) {
+            return false
+        }
+        return true
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        updateInputViewShown()
         mainHandler.post {
             renderKeyboard()
             if (isSettingsOpen) {
@@ -483,6 +498,7 @@ class BijoyKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        updateInputViewShown()
         syncSystemClipboard(persistIfAdded = false)
         mainHandler.post {
             renderKeyboard()
@@ -563,16 +579,16 @@ class BijoyKeyboardService : InputMethodService() {
         floatingSettingsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setPadding(dp(7), dp(6), dp(7), dp(6))
+            setPadding(dp(8), dp(7), dp(8), dp(7))
             background = buildDialogCardDrawable()
-            elevation = dp(12).toFloat()
-            translationZ = dp(12).toFloat()
+            elevation = dp(16).toFloat()
+            translationZ = dp(16).toFloat()
             val lp = FrameLayout.LayoutParams(
-                dp(278),
-                dp(240)
+                dp(300),
+                dp(236)
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                setMargins(dp(16), dp(2), dp(16), dp(2))
+                setMargins(dp(12), dp(4), dp(12), dp(4))
             }
             layoutParams = lp
         }
@@ -948,11 +964,15 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun openCountDialog() {
+        if (rootOverlayFrame == null || floatingSettingsCard == null) {
+            onCreateInputView()
+        }
         isSettingsOpen = true
         activeSettingsTab = "count"
         ensureSettingsCardBuilt()
         floatingSettingsCard?.apply {
             visibility = View.VISIBLE
+            alpha = 1f
             bringToFront()
             requestLayout()
             invalidate()
@@ -1472,10 +1492,10 @@ class BijoyKeyboardService : InputMethodService() {
         if (settingsInitialized) return
 
         card.orientation = LinearLayout.VERTICAL
-        card.setPadding(dp(7), dp(6), dp(7), dp(6))
+        card.setPadding(dp(8), dp(7), dp(8), dp(7))
         card.background = buildDialogCardDrawable()
-        card.elevation = dp(12).toFloat()
-        card.translationZ = dp(12).toFloat()
+        card.elevation = dp(16).toFloat()
+        card.translationZ = dp(16).toFloat()
 
         settingsHeaderRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1658,6 +1678,7 @@ class BijoyKeyboardService : InputMethodService() {
                 activeSettingsTab = "clipboard"
             }
             card.visibility = View.VISIBLE
+            card.alpha = 1f
             card.bringToFront()
             card.requestLayout()
             card.invalidate()
@@ -1701,6 +1722,7 @@ class BijoyKeyboardService : InputMethodService() {
         }
         card.background = buildDialogCardDrawable()
         card.visibility = View.VISIBLE
+        card.alpha = 1f
         card.bringToFront()
         settingsHeadlineTv.setTextColor(currentTheme.dialogText)
 
@@ -1777,22 +1799,31 @@ class BijoyKeyboardService : InputMethodService() {
         } else if (activeSettingsTab == "count") {
             val ic = currentInputConnection
             val selectedText = ic?.getSelectedText(0)?.toString()
-            val textToCount = if (!selectedText.isNullOrEmpty()) {
-                selectedText
+            val beforeText = ic?.getTextBeforeCursor(5000, 0)?.toString() ?: ""
+            val afterText = ic?.getTextAfterCursor(5000, 0)?.toString() ?: ""
+            val inputCombined = beforeText + afterText
+
+            val textToCount: String
+            val sourceLabel: String
+            if (!selectedText.isNullOrEmpty()) {
+                textToCount = selectedText
+                sourceLabel = "সিলেক্টেড টেক্সট"
+            } else if (inputCombined.isNotEmpty()) {
+                textToCount = inputCombined
+                sourceLabel = "সম্পূর্ণ ইনপুট"
             } else {
-                val before = ic?.getTextBeforeCursor(5000, 0)?.toString() ?: ""
-                val after = ic?.getTextAfterCursor(5000, 0)?.toString() ?: ""
-                before + after
+                val fallbackClip = clipboardItems.firstOrNull()?.text ?: ""
+                textToCount = fallbackClip
+                sourceLabel = if (fallbackClip.isNotEmpty()) "সর্বশেষ ক্লিপ" else "ইনপুট খালি"
             }
 
             val totalChars = textToCount.length
             val noSpaceChars = countNonWhitespaceFast(textToCount)
             val wordCount = countWordsFast(textToCount)
-            val sourceLabel = if (!selectedText.isNullOrEmpty()) "সিলেক্টেড টেক্সট" else "সম্পূর্ণ ইনপুট"
 
             val countBox = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(8), dp(6), dp(8), dp(6))
+                setPadding(dp(10), dp(8), dp(10), dp(8))
                 background = GradientDrawable().apply {
                     setColor(currentTheme.dialogSurface)
                     cornerRadius = dp(8).toFloat()
@@ -1810,7 +1841,7 @@ class BijoyKeyboardService : InputMethodService() {
                     "অক্ষর (Chars): $totalChars\n" +
                     "স্পেস ছাড়া: $noSpaceChars\n\n" +
                     "শর্টকাট: Alt + C"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(currentTheme.dialogText)
                 layoutParams = LinearLayout.LayoutParams(
@@ -2611,7 +2642,7 @@ class BijoyKeyboardService : InputMethodService() {
             return
         }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.ACTION_ENTER))
     }
 
     private fun autoDisableShift() {
