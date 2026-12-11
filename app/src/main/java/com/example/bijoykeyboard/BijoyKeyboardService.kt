@@ -3114,17 +3114,31 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
         }
 
         if (mapped == "্য" || mapped == "্র") {
-            val folaTarget = if (mapped == "্য" || rawChar == 'Z') "য" else "র"
-            val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
-            val kar = pendingKar
-            pendingKar = ""
-            if (lastChar == "র") {
-                commitText(buildSeparatedFalaAfterRa(folaTarget, kar))
-            } else {
-                commitText(virama + folaTarget + kar)
-            }
-            return true
-        }
+    val folaTarget = if (mapped == "্য" || rawChar == 'Z') "য" else "র"
+    val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
+
+    if (lastChar == "র") {
+        val kar = pendingKar
+        pendingKar = ""
+        commitText(buildSeparatedFalaAfterRa(folaTarget, kar))
+
+    } else if (lastChar in preConsonantKars) {
+        // আগে বসানো এ-কার, ই-কার বা ঐ-কার সরিয়ে
+        // র-ফলার পরে সঠিক Unicode ক্রমে বসানো
+        ic.deleteSurroundingText(1, 0)
+        commitText(virama + folaTarget + lastChar)
+
+    } else if (pendingKar.isNotEmpty()) {
+        val kar = pendingKar
+        pendingKar = ""
+        commitText(virama + folaTarget + kar)
+
+    } else {
+        commitText(mapped)
+    }
+
+    return true
+}
 
         if (rawChar == 'A') {
             if (before.isNotEmpty()) {
