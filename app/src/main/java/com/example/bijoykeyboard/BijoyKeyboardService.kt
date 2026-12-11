@@ -1529,8 +1529,8 @@ class BijoyKeyboardService : InputMethodService() {
             hardAltDown = true
         }
 
-        // জিবোর্ডের মতো: কিবোর্ডের নিজস্ব ডায়লগ খোলা থাকলে তা বন্ধ করবে, এবং Escape ইভেন্ট অ্যাপের কাছে pass-through করবে
-        // যাতে অ্যাপের ভেতরের ডায়ালগ বন্ধ ও হিস্ট্রি ক্লিয়ারের লজিক স্বাভাবিকভাবে চলতে পারে
+        // কিবোর্ডের নিজস্ব ডায়লগ খোলা থাকলে বন্ধ করবে, কিন্তু Escape ইভেন্ট অ্যাপের কাছে পাস করবে
+        // যাতে PWA/অ্যাপের ভেতরের ডায়ালগ বন্ধ ও ক্লিয়ার লজিক স্বাভাবিক থাকে এবং অ্যাপ থেকে বের না হয়
         if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
             if (event.repeatCount == 0) {
                 dismissAnyOpenDialog()
