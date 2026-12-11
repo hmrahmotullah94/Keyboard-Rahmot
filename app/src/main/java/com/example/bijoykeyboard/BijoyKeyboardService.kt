@@ -43,6 +43,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
@@ -307,6 +308,11 @@ class BijoyKeyboardService : InputMethodService() {
     private var isCtrlOn = false
     private var isAltOn = false
 
+    // ফিজিক্যাল কিবোর্ডে Ctrl + Alt ট্র্যাক করার জন্য (কিছু কিবোর্ডে event flag মিস হলে কাজে লাগে)
+    private var hardCtrlDown = false
+    private var hardAltDown = false
+    private var lastShortcutToggleMs = 0L
+
     private var rowHeightDp = 46
     private var keyTextSp = 16f
     private val minRowHeightDp = 34
@@ -485,6 +491,12 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun showQuickToast(message: String, durationMs: Long = 650L) {
+        if (isPhysicalKeyboardActive()) {
+            try {
+                Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+            }
+        }
         val tv = quickToastView ?: return
         mainHandler.removeCallbacks(hideQuickToastRunnable)
         tv.text = message
@@ -1415,6 +1427,35 @@ class BijoyKeyboardService : InputMethodService() {
         showFloatingCountDialog()
     }
 
+    private fun triggerLanguageToggleFromShortcut() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastShortcutToggleMs < 180L) return
+        lastShortcutToggleMs = now
+        toggleLanguageMode()
+        clearModifiersAndRender()
+    }
+
+    private fun isCtrlPressedEvent(event: KeyEvent): Boolean {
+        return event.isCtrlPressed ||
+            (event.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_CTRL_RIGHT_ON)) != 0 ||
+            hardCtrlDown ||
+            isCtrlOn
+    }
+
+    private fun isAltPressedEvent(event: KeyEvent): Boolean {
+        return event.isAltPressed ||
+            (event.metaState and (KeyEvent.META_ALT_MASK or KeyEvent.META_ALT_LEFT_ON or KeyEvent.META_ALT_RIGHT_ON)) != 0 ||
+            hardAltDown ||
+            isAltOn
+    }
+
+    private fun isShiftPressedEvent(event: KeyEvent): Boolean {
+        return event.isShiftPressed ||
+            (event.metaState and (KeyEvent.META_SHIFT_MASK or KeyEvent.META_SHIFT_LEFT_ON or KeyEvent.META_SHIFT_RIGHT_ON)) != 0 ||
+            isShiftOn ||
+            isShiftLocked
+    }
+
     private fun handleModifierCombo(
         keyCode: Int,
         ctrlActive: Boolean,
@@ -1422,9 +1463,9 @@ class BijoyKeyboardService : InputMethodService() {
         shiftActive: Boolean,
         fromSoftwareKey: Boolean
     ): Boolean {
-        if (ctrlActive && altActive && keyCode == KeyEvent.KEYCODE_B) {
-            toggleLanguageMode()
-            clearModifiersAndRender()
+        // Ctrl + Alt + B অথবা Ctrl + Shift + B দিয়ে বিজয় বাংলা <-> English সুইচ
+        if (((ctrlActive && altActive) || (ctrlActive && shiftActive)) && keyCode == KeyEvent.KEYCODE_B) {
+            triggerLanguageToggleFromShortcut()
             return true
         }
 
@@ -1435,8 +1476,7 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         if (ctrlActive && !altActive && keyCode == KeyEvent.KEYCODE_SPACE) {
-            toggleLanguageMode()
-            clearModifiersAndRender()
+            triggerLanguageToggleFromShortcut()
             return true
         }
 
@@ -1482,6 +1522,13 @@ class BijoyKeyboardService : InputMethodService() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
 
+        if (keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT) {
+            hardCtrlDown = true
+        }
+        if (keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT) {
+            hardAltDown = true
+        }
+
         if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
             if (event.repeatCount == 0 && dismissAnyOpenDialog()) {
                 return true
@@ -1508,9 +1555,9 @@ class BijoyKeyboardService : InputMethodService() {
             return super.onKeyDown(keyCode, event)
         }
 
-        val ctrlActive = event.isCtrlPressed || (event.metaState and KeyEvent.META_CTRL_MASK) != 0 || isCtrlOn
-        val altActive = event.isAltPressed || (event.metaState and KeyEvent.META_ALT_MASK) != 0 || isAltOn
-        val shiftActive = event.isShiftPressed || (event.metaState and KeyEvent.META_SHIFT_MASK) != 0 || isShiftOn || isShiftLocked
+        val ctrlActive = isCtrlPressedEvent(event)
+        val altActive = isAltPressedEvent(event)
+        val shiftActive = isShiftPressedEvent(event)
 
         if (ctrlActive || altActive) {
             if (handleModifierCombo(
@@ -1535,6 +1582,7 @@ class BijoyKeyboardService : InputMethodService() {
             keyCode == KeyEvent.KEYCODE_TAB ||
             event.isAltPressed ||
             isAltOn ||
+            hardAltDown ||
             event.isMetaPressed
         ) {
             return super.onKeyDown(keyCode, event)
@@ -1565,6 +1613,25 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (event != null) {
+            val ctrlActive = isCtrlPressedEvent(event)
+            val altActive = isAltPressedEvent(event)
+            val shiftActive = isShiftPressedEvent(event)
+            if (((ctrlActive && altActive) || (ctrlActive && shiftActive)) && keyCode == KeyEvent.KEYCODE_B) {
+                triggerLanguageToggleFromShortcut()
+                if (keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT) hardCtrlDown = false
+                if (keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT) hardAltDown = false
+                return true
+            }
+        }
+
+        if (keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT) {
+            hardCtrlDown = false
+        }
+        if (keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT) {
+            hardAltDown = false
+        }
+
         if (!isBijoyMode) {
             return super.onKeyUp(keyCode, event)
         }
