@@ -299,6 +299,7 @@ class BijoyKeyboardService : InputMethodService() {
 
     private var isBijoyMode = false
     private var isSymbolMode = false
+    private var isDialpadMode = false
     private var isShiftOn = false
     private var isShiftLocked = false
     private var lastShiftTapTimeMs = 0L
@@ -1522,6 +1523,148 @@ class BijoyKeyboardService : InputMethodService() {
         }
     }
 
+    private fun renderDialpadKeyboard(h: Int, numberRowHeight: Int) {
+        val d0 = if (isBijoyMode) "০" else "0"
+        val d1 = if (isBijoyMode) "১" else "1"
+        val d2 = if (isBijoyMode) "২" else "2"
+        val d3 = if (isBijoyMode) "৩" else "3"
+        val d4 = if (isBijoyMode) "৪" else "4"
+        val d5 = if (isBijoyMode) "৫" else "5"
+        val d6 = if (isBijoyMode) "৬" else "6"
+        val d7 = if (isBijoyMode) "৭" else "7"
+        val d8 = if (isBijoyMode) "৮" else "8"
+        val d9 = if (isBijoyMode) "৯" else "9"
+        val dotChar = if (isBijoyMode) "।" else "."
+
+        // উপরের নাম্বার লাইনে বাম পাশে ফোনের মতো/ক্যালকুলেটর নাম্বার প্যাড টগল বাটন
+        rowNumbers.layoutParams?.let { lp ->
+            if (lp.height != numberRowHeight) {
+                lp.height = numberRowHeight
+                rowNumbers.layoutParams = lp
+            }
+        }
+        rowNumbers.addView(
+            createKeyButton("123", 1.15f, isSpecial = true, isActive = true, showHover = false) {
+                isDialpadMode = false
+                renderKeyboard()
+            }
+        )
+        listOf(d1, d2, d3, d4, d5, d6, d7, d8, d9, d0).forEach { num ->
+            rowNumbers.addView(
+                createKeyButton(num, 1f, isSpecial = false, isNumberRow = true, showHover = true) {
+                    handleOnScreenKey(num)
+                }
+            )
+        }
+
+        // ফোন/ক্যালকুলেটর লেআউট: বামে ৪ সারি (3x4 নাম্বার/অপারেটর গ্রিড), ডানে লম্বা ⌫ ও ↵ বাটন
+        val leftGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3.6f).apply {
+                rightMargin = dp(2)
+            }
+        }
+
+        val gridRows = listOf(
+            listOf(d7, d8, d9, "+"),
+            listOf(d4, d5, d6, "-"),
+            listOf(d1, d2, d3, "*"),
+            listOf(d0, dotChar, "=", "/")
+        )
+
+        gridRows.forEach { items ->
+            val subRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+            }
+            items.forEach { token ->
+                val isOp = token in listOf("+", "-", "*", "/", "=")
+                subRow.addView(
+                    createKeyButton(
+                        label = token,
+                        weight = 1f,
+                        isSpecial = isOp,
+                        isNumberRow = !isOp,
+                        showHover = true
+                    ) {
+                        resetBijoyComposer()
+                        commitText(token)
+                    }
+                )
+            }
+            leftGrid.addView(subRow)
+        }
+
+        // ডান পাশে ফোনের মতো লম্বা (উঁচু) Backspace এবং Enter বাটন
+        val rightTallColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.15f)
+        }
+
+        val tallBackspaceBtn = createRepeatingBackspaceButton("⌫", 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            ).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+        }
+
+        val tallEnterBtn = createKeyButton("↵", 1f, isSpecial = true, isActive = true, showHover = false) {
+            resetBijoyComposer()
+            handleEnter()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            ).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+        }
+
+        rightTallColumn.addView(tallBackspaceBtn)
+        rightTallColumn.addView(tallEnterBtn)
+
+        val mainGridRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                h * 3
+            )
+        }
+        mainGridRow.addView(leftGrid)
+        mainGridRow.addView(rightTallColumn)
+        row1.addView(mainGridRow)
+
+        // নিচের সারিতে মূল কিবোর্ডে ফেরার বাটন, সেটিংস ও স্পেসবার
+        row4.addView(
+            createKeyButton("কAঅ", 1.25f, isSpecial = true, isActive = true, showHover = false) {
+                isDialpadMode = false
+                isSymbolMode = false
+                renderKeyboard()
+            }
+        )
+        row4.addView(
+            createKeyButton("⚙", 1.0f, isSpecial = true, isActive = isSettingsOpen, showHover = false) {
+                toggleFloatingSettings()
+            }
+        )
+        val spaceLabel = if (isBijoyMode) "বিজয় বাংলা ⇄" else "English ⇄"
+        row4.addView(createSwipeSpaceButton(spaceLabel, 3.6f))
+        row4.addView(
+            createKeyButton(",", 0.95f, isSpecial = true, showHover = true) {
+                resetBijoyComposer()
+                commitText(",")
+            }
+        )
+    }
+
     private fun renderKeyboard() {
         if (!::row1.isInitialized) return
         keyboardContainerView?.setBackgroundColor(currentTheme.keyboardBg)
@@ -1547,6 +1690,33 @@ class BijoyKeyboardService : InputMethodService() {
             }
         }
         rowNumbers.removeAllViews()
+
+        if (isDialpadMode) {
+            renderDialpadKeyboard(h, numberRowHeight)
+            floatingSettingsCard?.let { card ->
+                val lp = (card.layoutParams as? FrameLayout.LayoutParams)
+                    ?: FrameLayout.LayoutParams(dp(250), (computeKeyboardTotalHeightPx() - dp(8)).coerceAtLeast(dp(170)))
+                lp.width = dp(250)
+                lp.height = (computeKeyboardTotalHeightPx() - dp(8)).coerceAtLeast(dp(170))
+                lp.gravity = Gravity.CENTER
+                card.layoutParams = lp
+            }
+            if (isSettingsOpen) {
+                renderFloatingSettings()
+            } else {
+                floatingSettingsCard?.visibility = View.GONE
+            }
+            return
+        }
+
+        // উপরের নাম্বার লাইনের বাম পাশে নতুন নাম্বার কিবোর্ড (মোবাইল/ক্যালকুলেটর) ওপেন করার বাটন
+        rowNumbers.addView(
+            createKeyButton("123", 1.15f, isSpecial = true, isActive = false, showHover = false) {
+                isDialpadMode = true
+                isSymbolMode = false
+                renderKeyboard()
+            }
+        )
 
         val numbers = if (isBijoyMode) bnNumbers else enNumbers
         val holdSymbols = if (isBijoyMode) bnNumberHoldSymbols else enNumberHoldSymbols
