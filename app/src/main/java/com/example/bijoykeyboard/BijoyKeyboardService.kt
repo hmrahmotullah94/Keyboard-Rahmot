@@ -22,6 +22,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -274,6 +275,7 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private val facebookUrl = "https://www.facebook.com/rahmotullah.ru.bd"
+    private val maxClipboardHistory = 20
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var quickToastView: TextView? = null
@@ -1163,23 +1165,44 @@ class BijoyKeyboardService : InputMethodService() {
         val savedThemeId = prefs.getString("theme_id", lightThemes.first().id)
         currentTheme = lightThemes.find { it.id == savedThemeId } ?: lightThemes.first()
 
-        val savedClips = prefs.getStringSet("saved_clips", emptySet()) ?: emptySet()
+        val savedClipsList = prefs.getString("saved_clips_ordered", null)
+            ?.split("\u001E")
+            ?.filter { it.isNotEmpty() }
+            ?: (prefs.getStringSet("saved_clips", emptySet())?.toList() ?: emptyList())
+
         clipboardItems.clear()
-        savedClips.forEach { raw ->
+        val unpinnedList = mutableListOf<ClipEntry>()
+        val pinnedList = mutableListOf<ClipEntry>()
+
+        savedClipsList.forEach { raw ->
             val isPinned = raw.startsWith("1|")
             val content = if (raw.startsWith("1|") || raw.startsWith("0|")) raw.drop(2) else raw
             if (content.isNotEmpty()) {
-                clipboardItems.add(ClipEntry(content, isPinned))
+                val entry = ClipEntry(content, isPinned)
+                if (isPinned) {
+                    if (pinnedList.none { it.text == content }) {
+                        pinnedList.add(entry)
+                    }
+                } else {
+                    if (unpinnedList.none { it.text == content }) {
+                        unpinnedList.add(entry)
+                    }
+                }
             }
         }
-        sortClipboardItems()
+
+        clipboardItems.addAll(unpinnedList)
+        clipboardItems.addAll(pinnedList)
+        enforceClipboardOrderAndLimit()
     }
 
     private fun savePrefs() {
-        val snapshot = clipboardItems.map { entry ->
+        val snapshotList = clipboardItems.map { entry ->
             val prefix = if (entry.pinned) "1|" else "0|"
             prefix + entry.text
-        }.toSet()
+        }
+        val snapshotSet = snapshotList.toSet()
+        val encodedOrder = snapshotList.joinToString("\u001E")
         val heightSnap = rowHeightDp
         val themeSnap = currentTheme.id
         mainHandler.post {
@@ -1187,17 +1210,33 @@ class BijoyKeyboardService : InputMethodService() {
             prefs.edit()
                 .putInt("row_height_dp", heightSnap)
                 .putString("theme_id", themeSnap)
-                .putStringSet("saved_clips", snapshot)
+                .putString("saved_clips_ordered", encodedOrder)
+                .putStringSet("saved_clips", snapshotSet)
                 .apply()
         }
     }
 
-    private fun sortClipboardItems() {
-        val pinnedList = clipboardItems.filter { it.pinned }
-        val normalList = clipboardItems.filter { !it.pinned }
+    private fun enforceClipboardOrderAndLimit() {
+        val unpinned = clipboardItems.filter { !it.pinned }.toMutableList()
+        val pinned = clipboardItems.filter { it.pinned }.toMutableList()
+
+        while (unpinned.size + pinned.size > maxClipboardHistory) {
+            if (unpinned.isNotEmpty()) {
+                unpinned.removeAt(unpinned.lastIndex)
+            } else if (pinned.isNotEmpty()) {
+                pinned.removeAt(pinned.lastIndex)
+            } else {
+                break
+            }
+        }
+
         clipboardItems.clear()
-        clipboardItems.addAll(pinnedList)
-        clipboardItems.addAll(normalList)
+        clipboardItems.addAll(unpinned)
+        clipboardItems.addAll(pinned)
+    }
+
+    private fun sortClipboardItems() {
+        enforceClipboardOrderAndLimit()
     }
 
     private fun buildModifierMetaState(ctrl: Boolean, alt: Boolean, shift: Boolean): Int {
@@ -1642,6 +1681,15 @@ class BijoyKeyboardService : InputMethodService() {
             row3.addView(createRepeatingBackspaceButton("⌫", 1.25f))
         }
 
+        // বাম পাশে নিচের কর্নারে চিহ্নের বাটন, এরপর Ctrl ও Alt, তারপর স্পেসবার
+        val symBtnLabel = if (isSymbolMode) "কAঅ" else "?123"
+        row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode, showHover = false) {
+            isSymbolMode = !isSymbolMode
+            isShiftOn = false
+            isShiftLocked = false
+            renderKeyboard()
+        })
+
         row4.addView(createKeyButton("Ctrl", 1.0f, isSpecial = true, isActive = isCtrlOn, showHover = false) {
             isCtrlOn = !isCtrlOn
             renderKeyboard()
@@ -1649,14 +1697,6 @@ class BijoyKeyboardService : InputMethodService() {
 
         row4.addView(createKeyButton("Alt", 1.0f, isSpecial = true, isActive = isAltOn, showHover = false) {
             isAltOn = !isAltOn
-            renderKeyboard()
-        })
-
-        val symBtnLabel = if (isSymbolMode) "কAঅ" else "?123"
-        row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode, showHover = false) {
-            isSymbolMode = !isSymbolMode
-            isShiftOn = false
-            isShiftLocked = false
             renderKeyboard()
         })
 
@@ -2039,7 +2079,7 @@ class BijoyKeyboardService : InputMethodService() {
         card.bringToFront()
         settingsHeadlineTv.setTextColor(currentTheme.dialogText)
 
-        settingsClipBtn.text = "ক্লিপ (${clipboardItems.size})"
+        settingsClipBtn.text = "ক্লিপ (${clipboardItems.size}/$maxClipboardHistory)"
         settingsSizeBtn.text = "সাইজ (${rowHeightDp})"
 
         val applyTabStyle = { btn: Button, selected: Boolean ->
@@ -2283,8 +2323,14 @@ class BijoyKeyboardService : InputMethodService() {
                         setOnClickListener {
                             val targetIdx = clipboardItems.indexOf(entry)
                             if (targetIdx >= 0) {
-                                clipboardItems[targetIdx] = entry.copy(pinned = !entry.pinned)
-                                sortClipboardItems()
+                                val updated = entry.copy(pinned = !entry.pinned)
+                                clipboardItems.removeAt(targetIdx)
+                                if (updated.pinned) {
+                                    clipboardItems.add(updated)
+                                } else {
+                                    clipboardItems.add(0, updated)
+                                }
+                                enforceClipboardOrderAndLimit()
                                 savePrefs()
                                 renderFloatingSettings()
                             }
@@ -2507,6 +2553,25 @@ class BijoyKeyboardService : InputMethodService() {
         }
     }
 
+    private fun insertClipboardHistoryItem(text: String, pinned: Boolean) {
+        if (text.isEmpty()) return
+        val signature = "${text.length}:${text.hashCode()}"
+        lastClipSignature = signature
+
+        val existing = clipboardItems.find { it.text == text }
+        val effectivePinned = existing?.pinned ?: pinned
+        clipboardItems.removeAll { it.text == text }
+
+        if (effectivePinned) {
+            clipboardItems.add(ClipEntry(text, pinned = true))
+        } else {
+            clipboardItems.add(0, ClipEntry(text, pinned = false))
+        }
+
+        enforceClipboardOrderAndLimit()
+        savePrefs()
+    }
+
     private fun syncSystemClipboard(persistIfAdded: Boolean) {
         val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager) ?: return
         val clip = cm.primaryClip ?: return
@@ -2518,26 +2583,14 @@ class BijoyKeyboardService : InputMethodService() {
         if (signature == lastClipSignature) return
         lastClipSignature = signature
 
-        if (clipboardItems.none { it.text == rawText }) {
-            clipboardItems.add(ClipEntry(rawText, pinned = false))
-            sortClipboardItems()
-            if (persistIfAdded) {
-                savePrefs()
-            }
+        insertClipboardHistoryItem(rawText, pinned = false)
+        if (!persistIfAdded) {
+            savePrefs()
         }
     }
 
     private fun addClipboardItem(text: String) {
-        if (text.isEmpty()) return
-        val signature = "${text.length}:${text.hashCode()}"
-        lastClipSignature = signature
-
-        val existing = clipboardItems.find { it.text == text }
-        val wasPinned = existing?.pinned ?: false
-        clipboardItems.removeAll { it.text == text }
-        clipboardItems.add(ClipEntry(text, pinned = wasPinned))
-        sortClipboardItems()
-        savePrefs()
+        insertClipboardHistoryItem(text, pinned = false)
     }
 
     private fun labelToKeyCode(label: String): Int? {
@@ -2914,14 +2967,24 @@ class BijoyKeyboardService : InputMethodService() {
             )
             return
         }
-        val imeAction = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
-        if (imeAction == EditorInfo.IME_ACTION_SEND ||
-            imeAction == EditorInfo.IME_ACTION_SEARCH ||
-            imeAction == EditorInfo.IME_ACTION_GO ||
-            imeAction == EditorInfo.IME_ACTION_DONE
+
+        val editorInfo = currentInputEditorInfo
+        val imeAction = editorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+        val isMultiLine = ((editorInfo?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+
+        if (imeAction == EditorInfo.IME_ACTION_GO) {
+            if (ic.performEditorAction(EditorInfo.IME_ACTION_GO)) return
+        }
+
+        if (!isMultiLine && (
+                imeAction == EditorInfo.IME_ACTION_SEND ||
+                    imeAction == EditorInfo.IME_ACTION_SEARCH ||
+                    imeAction == EditorInfo.IME_ACTION_DONE
+                )
         ) {
             if (ic.performEditorAction(imeAction)) return
         }
+
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
