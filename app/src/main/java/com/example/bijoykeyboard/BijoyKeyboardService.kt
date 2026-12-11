@@ -43,6 +43,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.util.concurrent.Executors
 import kotlin.math.abs
 
 class BijoyKeyboardService : InputMethodService() {
@@ -276,12 +277,17 @@ class BijoyKeyboardService : InputMethodService() {
 
     private val facebookUrl = "https://www.facebook.com/rahmotullah.ru.bd"
     private val maxClipboardHistory = 20
+    private val maxStoredClipChars = 25000
+    private val pasteChunkSize = 4000
 
+    private val ioExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var quickToastView: TextView? = null
     private val hideQuickToastRunnable = Runnable {
         quickToastView?.visibility = View.GONE
     }
+    private var pendingPasteRunnable: Runnable? = null
+    private var isChunkPasting = false
 
     private var windowManager: WindowManager? = null
     private var floatingCountWindowView: LinearLayout? = null
@@ -494,8 +500,12 @@ class BijoyKeyboardService : InputMethodService() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(hideQuickToastRunnable)
+        pendingPasteRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingPasteRunnable = null
+        isChunkPasting = false
         clipboardManager?.removePrimaryClipChangedListener(clipListener)
         dismissFloatingCountWindow()
+        ioExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -1157,6 +1167,17 @@ class BijoyKeyboardService : InputMethodService() {
         }
     }
 
+    private fun computeFastTextSignature(text: String): String {
+        val len = text.length
+        if (len == 0) return ""
+        val first = text.first().code
+        val last = text.last().code
+        val mid = text[len / 2].code
+        val q1 = text[len / 4].code
+        val q3 = text[(len * 3) / 4].code
+        return "$len:$first:$q1:$mid:$q3:$last"
+    }
+
     private fun loadSavedPrefs() {
         val prefs = getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
         rowHeightDp = prefs.getInt("row_height_dp", 46).coerceIn(minRowHeightDp, maxRowHeightDp)
@@ -1199,20 +1220,30 @@ class BijoyKeyboardService : InputMethodService() {
     private fun savePrefs() {
         val snapshotList = clipboardItems.map { entry ->
             val prefix = if (entry.pinned) "1|" else "0|"
-            prefix + entry.text
+            val boundedText = if (entry.text.length > maxStoredClipChars) {
+                entry.text.take(maxStoredClipChars)
+            } else {
+                entry.text
+            }
+            prefix + boundedText
         }
-        val snapshotSet = snapshotList.toSet()
-        val encodedOrder = snapshotList.joinToString("\u001E")
         val heightSnap = rowHeightDp
         val themeSnap = currentTheme.id
-        mainHandler.post {
-            val prefs = getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
-            prefs.edit()
-                .putInt("row_height_dp", heightSnap)
-                .putString("theme_id", themeSnap)
-                .putString("saved_clips_ordered", encodedOrder)
-                .putStringSet("saved_clips", snapshotSet)
-                .apply()
+        val appCtx = applicationContext
+
+        ioExecutor.execute {
+            try {
+                val snapshotSet = snapshotList.toSet()
+                val encodedOrder = snapshotList.joinToString("\u001E")
+                val prefs = appCtx.getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
+                prefs.edit()
+                    .putInt("row_height_dp", heightSnap)
+                    .putString("theme_id", themeSnap)
+                    .putString("saved_clips_ordered", encodedOrder)
+                    .putStringSet("saved_clips", snapshotSet)
+                    .apply()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -1681,7 +1712,6 @@ class BijoyKeyboardService : InputMethodService() {
             row3.addView(createRepeatingBackspaceButton("⌫", 1.25f))
         }
 
-        // বাম পাশে নিচের কর্নারে চিহ্নের বাটন, এরপর Ctrl ও Alt, তারপর স্পেসবার
         val symBtnLabel = if (isSymbolMode) "কAঅ" else "?123"
         row4.addView(createKeyButton(symBtnLabel, 1.1f, isSpecial = true, isActive = isSymbolMode, showHover = false) {
             isSymbolMode = !isSymbolMode
@@ -2555,7 +2585,7 @@ class BijoyKeyboardService : InputMethodService() {
 
     private fun insertClipboardHistoryItem(text: String, pinned: Boolean) {
         if (text.isEmpty()) return
-        val signature = "${text.length}:${text.hashCode()}"
+        val signature = computeFastTextSignature(text)
         lastClipSignature = signature
 
         val existing = clipboardItems.find { it.text == text }
@@ -2579,7 +2609,7 @@ class BijoyKeyboardService : InputMethodService() {
         val rawText = clip.getItemAt(0)?.coerceToText(this)?.toString() ?: return
         if (rawText.isEmpty()) return
 
-        val signature = "${rawText.length}:${rawText.hashCode()}"
+        val signature = computeFastTextSignature(rawText)
         if (signature == lastClipSignature) return
         lastClipSignature = signature
 
@@ -2941,7 +2971,45 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     private fun commitText(text: String) {
-        currentInputConnection?.commitText(text, 1)
+        if (text.isEmpty()) return
+        if (text.length <= pasteChunkSize) {
+            currentInputConnection?.commitText(text, 1)
+            return
+        }
+
+        pendingPasteRunnable?.let { mainHandler.removeCallbacks(it) }
+        isChunkPasting = true
+        var offset = 0
+        val totalLen = text.length
+        showQuickToast("পেস্ট হচ্ছে...", durationMs = 1200L)
+
+        val stepRunnable = object : Runnable {
+            override fun run() {
+                if (offset >= totalLen) {
+                    isChunkPasting = false
+                    pendingPasteRunnable = null
+                    return
+                }
+                val ic = currentInputConnection
+                if (ic == null) {
+                    isChunkPasting = false
+                    pendingPasteRunnable = null
+                    return
+                }
+                val nextEnd = (offset + pasteChunkSize).coerceAtMost(totalLen)
+                ic.commitText(text.substring(offset, nextEnd), 1)
+                offset = nextEnd
+                if (offset < totalLen) {
+                    pendingPasteRunnable = this
+                    mainHandler.postDelayed(this, 8L)
+                } else {
+                    isChunkPasting = false
+                    pendingPasteRunnable = null
+                }
+            }
+        }
+        pendingPasteRunnable = stepRunnable
+        mainHandler.post(stepRunnable)
     }
 
     private fun handleBackspace() {
