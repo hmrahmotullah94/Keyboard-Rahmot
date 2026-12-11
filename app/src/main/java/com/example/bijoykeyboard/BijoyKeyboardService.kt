@@ -1529,9 +1529,11 @@ class BijoyKeyboardService : InputMethodService() {
             hardAltDown = true
         }
 
+        // জিবোর্ডের মতো: কিবোর্ডের নিজস্ব ডায়লগ খোলা থাকলে তা বন্ধ করবে, এবং Escape ইভেন্ট অ্যাপের কাছে pass-through করবে
+        // যাতে অ্যাপের ভেতরের ডায়ালগ বন্ধ ও হিস্ট্রি ক্লিয়ারের লজিক স্বাভাবিকভাবে চলতে পারে
         if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            if (event.repeatCount == 0 && dismissAnyOpenDialog()) {
-                return true
+            if (event.repeatCount == 0) {
+                dismissAnyOpenDialog()
             }
             return super.onKeyDown(keyCode, event)
         }
@@ -1613,6 +1615,10 @@ class BijoyKeyboardService : InputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            return super.onKeyUp(keyCode, event)
+        }
+
         if (event != null) {
             val ctrlActive = isCtrlPressedEvent(event)
             val altActive = isAltPressedEvent(event)
