@@ -1011,6 +1011,86 @@ class BijoyKeyboardService : InputMethodService() {
         return btn
     }
 
+    private fun createSettingsKeyButton(weight: Float): Button {
+        val normalBg = if (isSettingsOpen) currentTheme.activeKeyBg else currentTheme.specialKeyNormal
+        val pressedBg = if (isSettingsOpen) currentTheme.activeKeyPressed else currentTheme.specialKeyPressed
+        val txtColor = if (isSettingsOpen) currentTheme.activeKeyText else currentTheme.keyText
+
+        val btn = Button(this).apply {
+            text = "⚙"
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, keyTextSp)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+            setTextColor(txtColor)
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                weight
+            ).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+        }
+
+        val drawable = createKeyStateDrawable(
+            normalBgColor = normalBg,
+            pressedBgColor = pressedBg,
+            radiusDp = 4
+        )
+        btn.background = drawable
+
+        val handler = Handler(Looper.getMainLooper())
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        val holdDurationMs = 400L
+        var holdTriggered = false
+        var startX = 0f
+        var startY = 0f
+
+        val holdRunnable = Runnable {
+            holdTriggered = true
+            showKeyboardSwitcher()
+        }
+
+        btn.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    holdTriggered = false
+                    startX = event.x
+                    startY = event.y
+                    v.isPressed = true
+                    drawable.setPressed(true)
+                    handler.postDelayed(holdRunnable, holdDurationMs)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (abs(event.x - startX) > touchSlop || abs(event.y - startY) > touchSlop) {
+                        handler.removeCallbacks(holdRunnable)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    handler.removeCallbacks(holdRunnable)
+                    v.isPressed = false
+                    drawable.setPressed(false)
+                    if (!holdTriggered) {
+                        toggleFloatingSettings()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(holdRunnable)
+                    v.isPressed = false
+                    drawable.setPressed(false)
+                    true
+                }
+                else -> false
+            }
+        }
+
+        return btn
+    }
+
     private fun buildHoverCardDrawable(): GradientDrawable {
         return GradientDrawable().apply {
             setColor(currentTheme.previewBg)
@@ -1582,7 +1662,7 @@ class BijoyKeyboardService : InputMethodService() {
             listOf(d7, d8, d9, "+"),
             listOf(d4, d5, d6, "-"),
             listOf(d1, d2, d3, "*"),
-            listOf(d0, dotChar, "=", "/")
+            listOf("=", d0, dotChar, "/")
         )
 
         gridRows.forEach { items ->
@@ -1663,11 +1743,7 @@ class BijoyKeyboardService : InputMethodService() {
                 renderKeyboard()
             }
         )
-        row4.addView(
-            createKeyButton("⚙", 1.0f, isSpecial = true, isActive = isSettingsOpen, showHover = false) {
-                toggleFloatingSettings()
-            }
-        )
+        row4.addView(createSettingsKeyButton(1.0f))
         val spaceLabel = if (isBijoyMode) "বিজয় বাংলা ⇄" else "English ⇄"
         row4.addView(createSwipeSpaceButton(spaceLabel, 3.6f))
         row4.addView(
@@ -1761,9 +1837,7 @@ class BijoyKeyboardService : InputMethodService() {
                 })
             }
 
-            row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen, showHover = false) {
-                toggleFloatingSettings()
-            })
+            row2.addView(createSettingsKeyButton(0.95f))
             sRow2.forEach { key ->
                 row2.addView(createKeyButton(key, 1f, isSpecial = false, showHover = true) {
                     commitText(key)
@@ -1795,9 +1869,7 @@ class BijoyKeyboardService : InputMethodService() {
                 })
             }
 
-            row2.addView(createKeyButton("⚙", 0.95f, isSpecial = true, isActive = isSettingsOpen, showHover = false) {
-                toggleFloatingSettings()
-            })
+            row2.addView(createSettingsKeyButton(0.95f))
 
             val keys2 = when {
                 !isBijoyMode -> if (shiftActiveVisual) enRow2.map { it.uppercase() } else enRow2
