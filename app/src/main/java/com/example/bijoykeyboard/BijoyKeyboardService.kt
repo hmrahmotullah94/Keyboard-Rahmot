@@ -1557,6 +1557,19 @@ class BijoyKeyboardService : InputMethodService() {
             )
         }
 
+        // row2 ও row3 লুকিয়ে রেখে row1 কে h * 3 উচ্চতায় নেওয়া হলো যাতে কোনো সারি নিচে ক্লিপ না হয়
+        row1.layoutParams?.let { lp ->
+            lp.height = h * 3
+            row1.layoutParams = lp
+        }
+        listOf(row2, row3).forEach { hiddenRow ->
+            hiddenRow.layoutParams?.let { lp ->
+                lp.height = 0
+                hiddenRow.layoutParams = lp
+            }
+            hiddenRow.visibility = View.GONE
+        }
+
         // ফোন/ক্যালকুলেটর লেআউট: বামে ৪ সারি (3x4 নাম্বার/অপারেটর গ্রিড), ডানে লম্বা ⌫ ও ↵ বাটন
         val leftGrid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1635,7 +1648,7 @@ class BijoyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                h * 3
+                LinearLayout.LayoutParams.MATCH_PARENT
             )
         }
         mainGridRow.addView(leftGrid)
@@ -1674,6 +1687,7 @@ class BijoyKeyboardService : InputMethodService() {
         val numberRowHeight = ((h * 2) / 3).coerceAtLeast(dp(24))
 
         listOf(row1, row2, row3, row4).forEach { row ->
+            row.visibility = View.VISIBLE
             row.layoutParams?.let { lp ->
                 if (lp.height != h) {
                     lp.height = h
