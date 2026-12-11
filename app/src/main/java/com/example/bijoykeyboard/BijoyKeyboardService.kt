@@ -1650,8 +1650,8 @@ class BijoyKeyboardService : InputMethodService() {
             hiddenRow.visibility = View.GONE
         }
 
-        // ফোন/ক্যালকুলেটর লেআউট: বামে ৪ সারি (3x4 নাম্বার/অপারেটর গ্রিড), ডানে লম্বা ⌫ ও ↵ বাটন
-        val leftGrid = LinearLayout(this).apply {
+        // লেআউট: বামে +-*/ কলাম, মাঝখানে সংখ্যা (7-8-9, 4-5-6, 1-2-3, নিচে 1-এর নিচে =, 2-এর নিচে 0, 3-এর নিচে .), ডানে লম্বা ⌫ ও ↵
+        val centerGrid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3.6f).apply {
                 rightMargin = dp(2)
@@ -1659,10 +1659,10 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         val gridRows = listOf(
-            listOf(d7, d8, d9, "+"),
-            listOf(d4, d5, d6, "-"),
-            listOf(d1, d2, d3, "*"),
-            listOf("=", d0, dotChar, "/")
+            listOf("+", d7, d8, d9),
+            listOf("-", d4, d5, d6),
+            listOf("*", d1, d2, d3),
+            listOf("/", "=", d0, dotChar)
         )
 
         gridRows.forEach { items ->
@@ -1689,7 +1689,7 @@ class BijoyKeyboardService : InputMethodService() {
                     }
                 )
             }
-            leftGrid.addView(subRow)
+            centerGrid.addView(subRow)
         }
 
         // ডান পাশে ফোনের মতো লম্বা (উঁচু) Backspace এবং Enter বাটন
@@ -1731,7 +1731,7 @@ class BijoyKeyboardService : InputMethodService() {
                 LinearLayout.LayoutParams.MATCH_PARENT
             )
         }
-        mainGridRow.addView(leftGrid)
+        mainGridRow.addView(centerGrid)
         mainGridRow.addView(rightTallColumn)
         row1.addView(mainGridRow)
 
