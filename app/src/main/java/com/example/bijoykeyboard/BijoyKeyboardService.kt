@@ -1529,20 +1529,12 @@ class BijoyKeyboardService : InputMethodService() {
             hardAltDown = true
         }
 
-        private var consumeNextEscapeUp = false
-
-override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-    if (event == null) return super.onKeyDown(keyCode, event)
-
-    if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
-        if (event.repeatCount == 0 && dismissAnyOpenDialog()) {
-            consumeNextEscapeUp = true
-            return true
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            if (event.repeatCount == 0 && dismissAnyOpenDialog()) {
+                return true
+            }
+            return super.onKeyDown(keyCode, event)
         }
-        // কোনো ডায়লগ খোলা না থাকলেও ESC চাপলে অ্যাপ থেকে বের না হয়ে ইভেন্ট consume করা হলো
-        consumeNextEscapeUp = true
-        return true
-    }
 
         if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
             if (event.repeatCount == 0) {
