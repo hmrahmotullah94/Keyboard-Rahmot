@@ -3110,7 +3110,15 @@ class BijoyKeyboardService : InputMethodService() {
         if (mapped == "্য" || mapped == "্র") {
             val folaTarget = if (mapped == "্য" || rawChar == 'Z') "য" else "র"
             val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
-            if (lastChar == "র") {
+            if (folaTarget == "র") {
+                val kar = pendingKar
+                pendingKar = ""
+                if (lastChar == "র") {
+                    commitText(buildSeparatedFalaAfterRa("র", kar))
+                } else {
+                    commitText(virama + "র" + kar)
+                }
+            } else if (lastChar == "র") {
                 val kar = pendingKar
                 pendingKar = ""
                 commitText(buildSeparatedFalaAfterRa(folaTarget, kar))
