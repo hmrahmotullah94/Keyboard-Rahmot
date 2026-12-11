@@ -450,6 +450,8 @@ class BijoyKeyboardService : InputMethodService() {
     private val bnNumberHoldSymbols = listOf("!", "@", "#", "$", "%", "^", "ঁ", "*", "(", ")")
     private val enNumberHoldSymbols = listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
 
+    private val dialpadTopEmojis = listOf("📞", "💬", "✉", "📋", "📌", "🔍", "✅", "❤️", "👍", "🎉")
+
     private val enRow1 = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
     private val enRow2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
     private val enRow3 = listOf("z", "x", "c", "v", "b", "n", "m")
@@ -1616,7 +1618,7 @@ class BijoyKeyboardService : InputMethodService() {
         val d9 = if (isBijoyMode) "৯" else "9"
         val dotChar = if (isBijoyMode) "।" else "."
 
-        // উপরের নাম্বার লাইনে বাম পাশে ফোনের মতো/ক্যালকুলেটর নাম্বার প্যাড টগল বাটন
+        // একদম উপরের লাইনে সংখ্যার বদলে গুরুত্বপূর্ণ ইমোজি + বের হওয়ার বাটন
         rowNumbers.layoutParams?.let { lp ->
             if (lp.height != numberRowHeight) {
                 lp.height = numberRowHeight
@@ -1629,10 +1631,11 @@ class BijoyKeyboardService : InputMethodService() {
                 renderKeyboard()
             }
         )
-        listOf(d1, d2, d3, d4, d5, d6, d7, d8, d9, d0).forEach { num ->
+        dialpadTopEmojis.forEach { emoji ->
             rowNumbers.addView(
-                createKeyButton(num, 1f, isSpecial = false, isNumberRow = true, showHover = true) {
-                    handleOnScreenKey(num)
+                createKeyButton(emoji, 1f, isSpecial = false, isNumberRow = true, showHover = true) {
+                    resetBijoyComposer()
+                    commitText(emoji)
                 }
             )
         }
