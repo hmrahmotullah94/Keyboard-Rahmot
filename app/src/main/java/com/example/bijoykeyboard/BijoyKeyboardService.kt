@@ -1,8 +1,67 @@
+
+/**
+ * Clipboard history storage. SQLite TEXT can store very large strings without
+ * SharedPreferences' per-value/Binder transaction limitations.
+ */
+private class ClipboardHistoryDb(context: Context) :
+    SQLiteOpenHelper(context.applicationContext, "bijoy_clipboard_history.db", null, 1) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE clipboard_history (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "content TEXT NOT NULL, " +
+                "pinned INTEGER NOT NULL DEFAULT 0, " +
+                "position INTEGER NOT NULL)"
+        )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Version 1 schema is intentionally retained; future migrations go here.
+    }
+
+    fun readAll(): List<BijoyKeyboardService.ClipEntry> {
+        val result = mutableListOf<BijoyKeyboardService.ClipEntry>()
+        readableDatabase.rawQuery(
+            "SELECT content, pinned FROM clipboard_history ORDER BY position ASC",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result.add(BijoyKeyboardService.ClipEntry(cursor.getString(0), cursor.getInt(1) == 1))
+            }
+        }
+        return result
+    }
+
+    fun replaceAll(entries: List<BijoyKeyboardService.ClipEntry>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("clipboard_history", null, null)
+            val statement = db.compileStatement(
+                "INSERT INTO clipboard_history(content, pinned, position) VALUES(?, ?, ?)"
+            )
+            entries.forEachIndexed { index, entry ->
+                statement.clearBindings()
+                statement.bindString(1, entry.text)
+                statement.bindLong(2, if (entry.pinned) 1L else 0L)
+                statement.bindLong(3, index.toLong())
+                statement.executeInsert()
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+}
+
 package com.example.bijoykeyboard
 
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.BlurMaskFilter
@@ -49,7 +108,7 @@ import kotlin.math.abs
 
 class BijoyKeyboardService : InputMethodService() {
 
-    private data class ClipEntry(
+    data class ClipEntry(
         val text: String,
         val pinned: Boolean = false
     )
@@ -278,8 +337,7 @@ class BijoyKeyboardService : InputMethodService() {
 
     private val facebookUrl = "https://www.facebook.com/rahmotullah.ru.bd"
     private val maxClipboardHistory = 20
-    private val maxStoredClipChars = 25000
-    private val pasteChunkSize = 4000
+    private val pasteChunkSize = 2000
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -1281,63 +1339,68 @@ class BijoyKeyboardService : InputMethodService() {
         val savedThemeId = prefs.getString("theme_id", lightThemes.first().id)
         currentTheme = lightThemes.find { it.id == savedThemeId } ?: lightThemes.first()
 
-        val savedClipsList = prefs.getString("saved_clips_ordered", null)
-            ?.split("\u001E")
-            ?.filter { it.isNotEmpty() }
-            ?: (prefs.getStringSet("saved_clips", emptySet())?.toList() ?: emptyList())
-
+        // SQLite থেকে সম্পূর্ণ ক্লিপবোর্ড ইতিহাস লোড হবে; SharedPreferences-এর পুরোনো ডেটা থাকলে একবার migrate হবে।
         clipboardItems.clear()
-        val unpinnedList = mutableListOf<ClipEntry>()
-        val pinnedList = mutableListOf<ClipEntry>()
+        val dbHelper = ClipboardHistoryDb(this)
+        val databaseClips = try {
+            dbHelper.readAll()
+        } catch (_: Exception) {
+            emptyList()
+        }
 
-        savedClipsList.forEach { raw ->
-            val isPinned = raw.startsWith("1|")
-            val content = if (raw.startsWith("1|") || raw.startsWith("0|")) raw.drop(2) else raw
-            if (content.isNotEmpty()) {
-                val entry = ClipEntry(content, isPinned)
-                if (isPinned) {
-                    if (pinnedList.none { it.text == content }) {
-                        pinnedList.add(entry)
-                    }
-                } else {
-                    if (unpinnedList.none { it.text == content }) {
-                        unpinnedList.add(entry)
+        if (databaseClips.isNotEmpty()) {
+            clipboardItems.addAll(databaseClips)
+        } else {
+            val savedClipsList = prefs.getString("saved_clips_ordered", null)
+                ?.split("\\u001E")
+                ?.filter { it.isNotEmpty() }
+                ?: (prefs.getStringSet("saved_clips", emptySet())?.toList() ?: emptyList())
+
+            val unpinnedList = mutableListOf<ClipEntry>()
+            val pinnedList = mutableListOf<ClipEntry>()
+            savedClipsList.forEach { raw ->
+                val isPinned = raw.startsWith("1|")
+                val content = if (raw.startsWith("1|") || raw.startsWith("0|")) raw.drop(2) else raw
+                if (content.isNotEmpty()) {
+                    val entry = ClipEntry(content, isPinned)
+                    if (isPinned) {
+                        if (pinnedList.none { it.text == content }) pinnedList.add(entry)
+                    } else {
+                        if (unpinnedList.none { it.text == content }) unpinnedList.add(entry)
                     }
                 }
             }
+            clipboardItems.addAll(unpinnedList)
+            clipboardItems.addAll(pinnedList)
+            enforceClipboardOrderAndLimit()
+            if (clipboardItems.isNotEmpty()) savePrefs()
         }
-
-        clipboardItems.addAll(unpinnedList)
-        clipboardItems.addAll(pinnedList)
+        dbHelper.close()
         enforceClipboardOrderAndLimit()
     }
 
     private fun savePrefs() {
-        val snapshotList = clipboardItems.map { entry ->
-            val prefix = if (entry.pinned) "1|" else "0|"
-            val boundedText = if (entry.text.length > maxStoredClipChars) {
-                entry.text.take(maxStoredClipChars)
-            } else {
-                entry.text
-            }
-            prefix + boundedText
-        }
+        val snapshotList = clipboardItems.map { it.copy() }
         val heightSnap = rowHeightDp
         val themeSnap = currentTheme.id
         val appCtx = applicationContext
 
         ioExecutor.execute {
             try {
-                val snapshotSet = snapshotList.toSet()
-                val encodedOrder = snapshotList.joinToString("\u001E")
                 val prefs = appCtx.getSharedPreferences("bijoy_kb_prefs", Context.MODE_PRIVATE)
+                // সাধারণ সেটিংস SharedPreferences-এ; বড় ক্লিপ SQLite-এ রাখা হয়।
                 prefs.edit()
                     .putInt("row_height_dp", heightSnap)
                     .putString("theme_id", themeSnap)
-                    .putString("saved_clips_ordered", encodedOrder)
-                    .putStringSet("saved_clips", snapshotSet)
+                    .remove("saved_clips_ordered")
+                    .remove("saved_clips")
                     .apply()
+
+                ClipboardHistoryDb(appCtx).use { db ->
+                    db.replaceAll(snapshotList)
+                }
             } catch (_: Exception) {
+                // DB write failure হলে অ্যাপের কিবোর্ড যেন বন্ধ না হয়।
             }
         }
     }
@@ -2874,6 +2937,17 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
         }
     }
 
+    private fun setSystemClipboardText(text: String) {
+        // Android system clipboard may reject exceptionally large Binder payloads.
+        // App history is saved independently, so failure here must not lose the clip.
+        try {
+            val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
+            cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", text))
+        } catch (_: Exception) {
+            showQuickToast("অ্যাপের হিস্টরিতে সেভ হয়েছে")
+        }
+    }
+
     private fun performCopy() {
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)?.toString()
@@ -2885,7 +2959,7 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
 
         if (textToCopy.isNotEmpty()) {
             val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-            cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", textToCopy))
+            setSystemClipboardText(textToCopy)
             addClipboardItem(textToCopy)
             showQuickToast("কপি হয়েছে")
         }
@@ -2896,7 +2970,7 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
         val selected = ic.getSelectedText(0)?.toString()
         if (!selected.isNullOrEmpty()) {
             val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-            cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", selected))
+            setSystemClipboardText(selected)
             addClipboardItem(selected)
             ic.commitText("", 1)
             showQuickToast("কাট হয়েছে")
@@ -2904,7 +2978,7 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
             val before = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
             if (before.isNotEmpty()) {
                 val cm = clipboardManager ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-                cm?.setPrimaryClip(ClipData.newPlainText("BijoyKeyboard", before))
+                setSystemClipboardText(before)
                 addClipboardItem(before)
                 ic.deleteSurroundingText(before.length, 0)
                 showQuickToast("কাট হয়েছে")
@@ -3352,7 +3426,7 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
                 offset = nextEnd
                 if (offset < totalLen) {
                     pendingPasteRunnable = this
-                    mainHandler.postDelayed(this, 8L)
+                    mainHandler.postDelayed(this, 12L)
                 } else {
                     isChunkPasting = false
                     pendingPasteRunnable = null
