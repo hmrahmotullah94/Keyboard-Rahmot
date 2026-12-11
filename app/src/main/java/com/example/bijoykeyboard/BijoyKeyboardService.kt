@@ -1529,14 +1529,18 @@ class BijoyKeyboardService : InputMethodService() {
             hardAltDown = true
         }
 
-        // কিবোর্ডের নিজস্ব ডায়লগ খোলা থাকলে বন্ধ করবে, কিন্তু Escape ইভেন্ট অ্যাপের কাছে পাস করবে
-        // যাতে PWA/অ্যাপের ভেতরের ডায়ালগ বন্ধ ও ক্লিয়ার লজিক স্বাভাবিক থাকে এবং অ্যাপ থেকে বের না হয়
-        if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            if (event.repeatCount == 0) {
-                dismissAnyOpenDialog()
-            }
-            return super.onKeyDown(keyCode, event)
-        }
+        // Escape: নিজের Dialog বন্ধ করবে এবং ইভেন্ট অ্যাপে পাঠাবে
+if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
+
+    if (event.repeatCount == 0) {
+        dismissAnyOpenDialog()
+    }
+
+    currentInputConnection?.sendKeyEvent(event)
+
+    // Android-এর default Escape handling বন্ধ রাখবে
+    return true
+}
 
         if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
             if (event.repeatCount == 0) {
@@ -1616,8 +1620,13 @@ class BijoyKeyboardService : InputMethodService() {
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            return super.onKeyUp(keyCode, event)
-        }
+
+    if (event != null) {
+        currentInputConnection?.sendKeyEvent(event)
+    }
+
+    return true
+}
 
         if (event != null) {
             val ctrlActive = isCtrlPressedEvent(event)
