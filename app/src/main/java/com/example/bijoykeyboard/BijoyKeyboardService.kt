@@ -1530,13 +1530,17 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         // Escape: নিজের Dialog বন্ধ করবে এবং ইভেন্ট অ্যাপে পাঠাবে
-        if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            if (event.repeatCount == 0) {
-                dismissAnyOpenDialog()
-            }
-            currentInputConnection?.sendKeyEvent(event)
-            return true
-        }
+if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
+
+    if (event.repeatCount == 0) {
+        dismissAnyOpenDialog()
+    }
+
+    currentInputConnection?.sendKeyEvent(event)
+
+    // Android-এর default Escape handling বন্ধ রাখবে
+    return true
+}
 
         if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
             if (event.repeatCount == 0) {
@@ -1616,11 +1620,13 @@ class BijoyKeyboardService : InputMethodService() {
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            if (event != null) {
-                currentInputConnection?.sendKeyEvent(event)
-            }
-            return true
-        }
+
+    if (event != null) {
+        currentInputConnection?.sendKeyEvent(event)
+    }
+
+    return true
+}
 
         if (event != null) {
             val ctrlActive = isCtrlPressedEvent(event)
@@ -3110,24 +3116,12 @@ class BijoyKeyboardService : InputMethodService() {
         if (mapped == "্য" || mapped == "্র") {
             val folaTarget = if (mapped == "্য" || rawChar == 'Z') "য" else "র"
             val lastChar = if (before.isNotEmpty()) before.last().toString() else ""
-            if (folaTarget == "র") {
-                val kar = pendingKar
-                pendingKar = ""
-                if (lastChar == "র") {
-                    commitText(buildSeparatedFalaAfterRa("র", kar))
-                } else {
-                    commitText(virama + "র" + kar)
-                }
-            } else if (lastChar == "র") {
-                val kar = pendingKar
-                pendingKar = ""
+            val kar = pendingKar
+            pendingKar = ""
+            if (lastChar == "র") {
                 commitText(buildSeparatedFalaAfterRa(folaTarget, kar))
-            } else if (pendingKar.isNotEmpty()) {
-                val kar = pendingKar
-                pendingKar = ""
-                commitText(virama + folaTarget + kar)
             } else {
-                commitText(mapped)
+                commitText(virama + folaTarget + kar)
             }
             return true
         }
