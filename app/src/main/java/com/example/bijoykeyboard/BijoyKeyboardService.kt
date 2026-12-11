@@ -1530,11 +1530,17 @@ class BijoyKeyboardService : InputMethodService() {
         }
 
         if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            if (event.repeatCount == 0 && dismissAnyOpenDialog()) {
-                return true
-            }
-            return super.onKeyDown(keyCode, event)
+    if (event.repeatCount == 0) {
+        if (dismissAnyOpenDialog()) {
+            return true
         }
+        // Escape অ্যাপ বন্ধ না করে যেন শুধু ক্লিয়ার/রিসেট ইভেন্ট হিসেবে কাজ করে
+        // (ওয়েব/PWA-তে window.keydown-এ Escape পৌঁছে fullResetCurrent() চালাবে)
+        return true
+    }
+    return true
+}
+
 
         if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
             if (event.repeatCount == 0) {
