@@ -297,7 +297,7 @@ class BijoyKeyboardService : InputMethodService() {
 
     private var wasPhysicalKeyboardActive = false
 
-    private var isBijoyMode = true
+    private var isBijoyMode = false
     private var isSymbolMode = false
     private var isShiftOn = false
     private var isShiftLocked = false
