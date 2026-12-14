@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.rahmot.bijoykeyboard"
+    namespace = "com.example.bijoykeyboard"
     compileSdk = 34
 
     defaultConfig {
