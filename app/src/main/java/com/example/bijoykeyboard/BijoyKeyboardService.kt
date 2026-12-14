@@ -1,4 +1,4 @@
-package com.example.bijoykeyboard
+package com.rahmot.bijoykeyboard
 
 
 import android.content.ClipData
