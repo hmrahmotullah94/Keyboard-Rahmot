@@ -8,7 +8,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.rahmot.bijoykeyboard"
+        applicationId = "com.example.bijoykeyboard"
         minSdk = 24
         targetSdk = 34
         versionCode = 2
