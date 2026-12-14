@@ -1,5 +1,4 @@
-package com.example.bijoykeyboard
-
+package com.rahmot.bijoykeyboard
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
