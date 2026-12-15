@@ -454,6 +454,7 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_9 to ('9' to "৯"),
         KeyEvent.KEYCODE_0 to ('0' to "০"),
         KeyEvent.KEYCODE_SPACE to (' ' to " ")
+
     )
 
     private val physicalShiftMap: Map<Int, Pair<Char, String>> = mapOf(
@@ -496,7 +497,9 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_7 to ('&' to "ঁ"),
         KeyEvent.KEYCODE_8 to ('*' to "*"),
         KeyEvent.KEYCODE_9 to ('(' to "("),
-        KeyEvent.KEYCODE_0 to (')' to ")")
+        KeyEvent.KEYCODE_0 to (')' to ")"),
+KeyEvent.KEYCODE_DOTCHAR to ('.' to ".")
+
     )
 
     private var keyboardContainerView: View? = null
@@ -516,7 +519,7 @@ class BijoyKeyboardService : InputMethodService() {
     private val bnNumberHoldSymbols = listOf("!", "@", "#", "$", "%", "^", "ঁ", "*", "(", ")")
     private val enNumberHoldSymbols = listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
 
-    private val dialpadTopEmojis = listOf("📞", "💬", "✉", "📋", "📌", "🔍", "✅", "❤️", "👍", "🎉")
+    private val dialpadTopEmojis = listOf("📞", "💬", "✉", "😊", "📌", "🔍", "✅", "❤️", "👍", "👉")
 
     private val enRow1 = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
     private val enRow2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
@@ -1763,7 +1766,7 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
         val d7 = if (isBijoyMode) "৭" else "7"
         val d8 = if (isBijoyMode) "৮" else "8"
         val d9 = if (isBijoyMode) "৯" else "9"
-        val dotChar = if (isBijoyMode) "।" else "."
+        val dotChar = if (isBijoyMode) "." else "."
 
         // একদম উপরের লাইনে সংখ্যার বদলে গুরুত্বপূর্ণ ইমোজি + বের হওয়ার বাটন
         rowNumbers.layoutParams?.let { lp ->
@@ -1858,7 +1861,7 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
             }
         }
 
-        val tallEnterBtn = createKeyButton("↵", 1f, isSpecial = true, isActive = true, showHover = false) {
+        val tallEnterBtn = createKeyButton("↩️", 1f, isSpecial = true, isActive = true, showHover = false) {
             resetBijoyComposer()
             handleEnter()
         }.apply {
@@ -2149,7 +2152,7 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
             handleOnScreenKey(rightSymbol)
         })
 
-        row4.addView(createKeyButton("↵", 1.25f, isSpecial = true, showHover = false) {
+        row4.addView(createKeyButton("↩️", 1.25f, isSpecial = true, showHover = false) {
             resetBijoyComposer()
             handleEnter()
         })
