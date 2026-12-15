@@ -71,20 +71,20 @@
             android:hint="কিবোর্ড সিলেক্ট করে এখানে লিখুন...(if any problem or suggestion, WhatsApp 01897502833)"
             android:inputType="textMultiLine"
             android:padding="12dp"
-            android:textColor="#111827"
+            android:textColor="#DB2777"
             android:textSize="18sp" />
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Keyboard Short-Cut,
-            *ভাষা পরিবর্তন= Ctrl+Alt+b অথবা Ctrl+Shift+b অথবা Ctrl+spacebar,
-            *Cut,Copy,Paste = Ctrl+X/C/V অথবা X/C/V বাটন ১সেকেন্ড চাপুন,
-            *Word count= Alt+c,
-            *কী-বোর্ড পরিবর্তন= সেটিং বাটন ১ সেকেন্ড চাপুন,"
+            android:text="Keyboard Short-Cut:
+            \n *ভাষা পরিবর্তন= Ctrl+Alt+b অথবা Ctrl+Shift+b অথবা Ctrl+spacebar,
+            \n *Cut,Copy,Paste = Ctrl+X/C/V অথবা X/C/V বাটন ১সেকেন্ড চাপুন,
+            \n *Word count= Alt+c,
+            \n *কী-বোর্ড পরিবর্তন= সেটিং বাটন ১ সেকেন্ড চাপুন,"
             android:textColor="#374151"
             android:textSize="14sp"
-            android:textStyle="bold" />
+             />
 
     </LinearLayout>
 </ScrollView>
