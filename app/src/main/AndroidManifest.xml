@@ -9,7 +9,7 @@
         android:icon="@drawable/ic_launcher_logo"
         android:roundIcon="@drawable/ic_launcher_logo
        "
-        android:label="Bijoy KBoard"
+        android:label="Job Keyboard"
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.Light.NoActionBar">
 
@@ -25,7 +25,7 @@
         <service
             android:name=".BijoyKeyboardService"
             android:exported="true"
-            android:label="Bijoy Keyboard"
+            android:label="Job Keyboard"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />
