@@ -529,7 +529,7 @@ class BijoyKeyboardService : InputMethodService() {
     private val bnRow3 = listOf("্র", "ও", "ে", "র", "ন", "স", "ম")
 
     private val bnShiftRow1 = listOf("ং", "য়", "ঢ", "ফ", "ঠ", "ছ", "ঝ", "ঞ", "ঘ", "ঢ়")
-    private val bnShiftRow2 = listOf("র্", "ূ", "ী", "অ", ".", "ভ", "খ", "থ", "ধ")
+    private val bnShiftRow2 = listOf("র্", "ূ", "ী", "অ", "।", "ভ", "খ", "থ", "ধ")
     private val bnShiftRow3 = listOf("্য", "ৗ", "ৈ", "ল", "ণ", "ষ", "শ")
 
     private val symRow1 = listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
