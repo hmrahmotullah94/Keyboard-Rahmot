@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <input-method xmlns:android="http://schemas.android.com/apk/res/android">
     <subtype
-        android:label="বাংলা (বিজয়+En)"
+        android:label="বাংলা (Bn+En)"
         android:imeSubtypeLocale="bn_BD"
         android:imeSubtypeMode="keyboard" />
     
