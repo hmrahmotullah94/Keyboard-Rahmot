@@ -498,7 +498,7 @@ class BijoyKeyboardService : InputMethodService() {
         KeyEvent.KEYCODE_8 to ('*' to "*"),
         KeyEvent.KEYCODE_9 to ('(' to "("),
         KeyEvent.KEYCODE_0 to (')' to ")"),
-KeyEvent.KEYCODE_DOTCHAR to ('.' to ".")
+KeyEvent.KEYCODE_PERIOD to ('.' to ".")
 
     )
 
