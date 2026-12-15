@@ -2146,11 +2146,17 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
             commitText(",")
         })
 
-        val rightSymbol = if (isBijoyMode) "।" else "."
-        row4.addView(createKeyButton(rightSymbol, 0.9f, isSpecial = true, showHover = true) {
-            handleOnScreenKey(rightSymbol)
-        })
+        val rightSymbol = when {
+    isBijoyMode && shiftActiveVisual -> "."
+    isBijoyMode -> "।"
+    else -> if (shiftActiveVisual) ">" else "."
+}
 
+row4.addView(createKeyButton(rightSymbol, 0.9f, isSpecial = true, showHover = true) {
+    resetBijoyComposer()
+    commitText(rightSymbol)
+    autoDisableShift()
+})
         row4.addView(createKeyButton("↩️", 1.25f, isSpecial = true, showHover = false) {
             resetBijoyComposer()
             handleEnter()
