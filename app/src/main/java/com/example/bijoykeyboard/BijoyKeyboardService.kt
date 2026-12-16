@@ -2149,7 +2149,7 @@ if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
         val rightSymbol = when {
     isBijoyMode && shiftActiveVisual -> "."
     isBijoyMode -> "।"
-    else -> if (shiftActiveVisual) ">" else "."
+    else -> if (shiftActiveVisual) "." else "."
 }
 
 row4.addView(createKeyButton(rightSymbol, 0.9f, isSpecial = true, showHover = true) {
